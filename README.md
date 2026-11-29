@@ -116,3 +116,11 @@ FireWireRecorder bundles FFmpeg built with x264, so the binary releases are unde
 version 2 or later; see `resources/licenses`. FireWire and the FireWire logo are trademarks of
 Apple Inc.; FireWireRecorder is not affiliated with or endorsed by Apple. The icon is made from the
 public-domain FireWire logo on Wikimedia Commons (`resources/icon`).
+
+
+---
+
+## Contact
+
+- Email: quatricsoftware@gmail.com
+- Discord: https://discord.gg/GDsUqK498S
