@@ -13,6 +13,7 @@
 #   WIN_CC_aarch64=aarch64-w64-mingw32-clang  (optional, for Windows on Arm)
 set -e
 cd "$(dirname "$0")/.."
+VERSION=${VERSION:-0.0.0-dev}
 ZIG=${ZIG:-zig}
 OUT=${OUT:-dist}
 CACHE=${ZIG_CACHE:-$PWD/build/zig-cache}
@@ -22,7 +23,7 @@ TARGETS=${*:-"x86_64-windows-gnu x86-windows-gnu aarch64-windows-gnu \
 x86_64-linux-gnu.2.31 x86-linux-gnu.2.31 aarch64-linux-gnu.2.31 arm-linux-gnueabihf.2.31 \
 x86_64-linux-musl aarch64-linux-musl"}
 
-COMMON="-O2 -Wall -Wextra -Wno-missing-field-initializers -std=gnu11 -Isrc"
+COMMON="-O2 -Wall -Wextra -Wno-missing-field-initializers -std=gnu11 -Isrc -DAPP_VERSION=\"$VERSION\""
 SRC="src/fwdv_dv.c src/app_core.c src/decoder.c src/sink.c"
 
 for t in $TARGETS; do
@@ -36,7 +37,7 @@ for t in $TARGETS; do
     FL="-U_WIN32_WINNT -D_WIN32_WINNT=0x0601"
     OSSRC="src/audio_windows.c"
     LIBS="-lole32 -loleaut32 -lstrmiids -luuid -lwinmm"
-    GUI="src/gui_win32.c"; GUILIBS="-lcomctl32 -lcomdlg32 -lshell32 -lgdi32 -luser32 -ldwmapi -Wl,--subsystem,windows"
+    GUI="src/gui_win32.c src/updater.c src/updater_win.c"; GUILIBS="-lcomctl32 -lcomdlg32 -lshell32 -lgdi32 -luser32 -ldwmapi -lwininet -Wl,--subsystem,windows"
     case $t in
     x86_64-*)  wcc=$WIN_CC_x86_64;  ff=x86_64-windows ;;
     x86-*)     wcc=$WIN_CC_x86;     ff=x86-windows ;;

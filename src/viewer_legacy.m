@@ -19,6 +19,7 @@
 #include <string.h>
 
 #include "app_core.h"
+#include "updater.h"
 
 #ifndef GL_UNSIGNED_INT_8_8_8_8_REV
 #define GL_UNSIGNED_INT_8_8_8_8_REV 0x8367
@@ -563,6 +564,7 @@ static void rec_done(void *user, int ok, const char *path);
     [_window setFrameAutosaveName:@"FireWireRecorderWindow"];
     [_window center];
     [_window makeKeyAndOrderFront:nil];
+    upd_mac_start("FireWireRecorder");
 }
 
 - (void)applicationDidFinishLaunching:(NSNotification *)note

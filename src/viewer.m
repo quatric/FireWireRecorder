@@ -15,6 +15,7 @@
 #import <CoreVideo/CoreVideo.h>
 
 #include "app_core.h"
+#include "updater.h"
 
 /* ---- AudioComponent / AudioUnit calls, looked up at run time ----
  * Current SDKs bind these functions to AudioToolbox, but older macOS (10.9 and 10.10) exports
@@ -717,6 +718,7 @@ static const fwdv_cmd_t tape_cmds[TAPE_BUTTONS] = { FWDV_REWIND, FWDV_PLAY, FWDV
     _window.contentView = content;
     [_window center];
     [_window makeKeyAndOrderFront:nil];
+    upd_mac_start("FireWireRecorder");
     [NSApp activateIgnoringOtherApps:YES];
 }
 

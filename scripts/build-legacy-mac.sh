@@ -62,7 +62,7 @@ libs_for() {
 # what 10.3 lacks for GCC 14's PowerPC code (see the file)
 $T-gcc -isysroot "$SDK" -mmacosx-version-min=10.3 -O2 -c scripts/legacy-ppc-runtime.c -o "$B/ppc-runtime.o"
 
-SRC="src/fwdv_mac.c src/fwdv_dv.c src/app_core.c src/decoder.c src/sink.c src/audio_mac_legacy.c"
+SRC="src/fwdv_mac.c src/fwdv_dv.c src/app_core.c src/decoder.c src/sink.c src/audio_mac_legacy.c src/updater.c"
 FRAMEWORKS="-framework IOKit -framework CoreFoundation -framework CoreAudio -framework AudioUnit -framework CoreServices"
 
 for arch in ppc i386; do
@@ -70,7 +70,7 @@ for arch in ppc i386; do
   O=$B/$arch
   mkdir -p "$O"
   echo "== $arch: FireWireRecorder"
-  CFLAGS="-O2 -std=gnu11 -Wall -Wno-unknown-pragmas -DLEGACY_MAC=1 -I$INC -Isrc"
+  CFLAGS="-O2 -std=gnu11 -Wall -Wno-unknown-pragmas -DLEGACY_MAC=1 -DAPP_VERSION=\"${VERSION:-0.0.0-dev}\" -I$INC -Isrc"
   objs=
   for f in $SRC; do
     o=$O/$(basename "$f" .c).o
@@ -78,7 +78,8 @@ for arch in ppc i386; do
     objs="$objs $o"
   done
   $CC -O2 -Wall -DLEGACY_MAC=1 -I$INC -Isrc -c src/viewer_legacy.m -o "$O/viewer_legacy.o"
-  $CC "$O/viewer_legacy.o" $objs $FRAMEWORKS -framework Cocoa -framework OpenGL $(libs_for $arch) \
+  $CC -O2 -Wall -DLEGACY_MAC=1 -I$INC -Isrc -c src/updater_mac.m -o "$O/updater_mac.o"
+  $CC "$O/viewer_legacy.o" "$O/updater_mac.o" $objs $FRAMEWORKS -framework Cocoa -framework OpenGL $(libs_for $arch) \
       -o "$O/FireWireRecorder"
   $CC $CFLAGS src/capture.c "$O/fwdv_mac.o" "$O/fwdv_dv.o" $FRAMEWORKS $(libs_for $arch) -o "$O/fwdv-capture"
 done

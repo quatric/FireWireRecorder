@@ -6,7 +6,7 @@ PREFIX  ?= /usr/local
 # compiled with -fobjc-arc but linked without it; libobjc has the ARC calls since 10.7);
 # the arm64 slice is always 11.0 or later. Mac OS X 10.3-10.8 on PowerPC and Intel is
 # scripts/build-legacy-mac.sh.
-VERSION      ?= 0.1.0
+VERSION      ?= 0.0.0-dev
 ARCHS        ?= x86_64 arm64
 MACOSX_MIN   ?= 10.9
 ARCHFLAGS     = $(foreach a,$(ARCHS),-arch $(a)) -mmacosx-version-min=$(MACOSX_MIN)
@@ -14,7 +14,7 @@ ARCHFLAGS     = $(foreach a,$(ARCHS),-arch $(a)) -mmacosx-version-min=$(MACOSX_M
 # vendor/apple-firewire: the classic isochronous (DCL) definitions current SDKs dropped.
 # -fno-modules: otherwise the SDK's module maps link the Swift overlays (@rpath/libswift*),
 # which 10.9 does not have.
-CFLAGS  += -O2 -Wall -Wextra -Wno-ignored-qualifiers -std=gnu11 -Isrc -Ivendor/apple-firewire -fno-modules \
+CFLAGS  += -O2 -Wall -Wextra -Wno-ignored-qualifiers -std=gnu11 -Isrc -DAPP_VERSION=\"$(VERSION)\" -Ivendor/apple-firewire -fno-modules \
            -Wno-deprecated-declarations $(ARCHFLAGS)
 SYSLIBS  = -framework IOKit -framework CoreFoundation
 
@@ -42,10 +42,13 @@ $(BUILD):
 $(BUILD)/%.o: src/%.c src/*.h | $(BUILD)
 	$(CC) $(CFLAGS) -c $< -o $@
 
+$(BUILD)/updater_mac.o: src/updater_mac.m src/updater.h Makefile | $(BUILD)
+	$(CC) $(CFLAGS) -c $< -o $@
+
 $(BUILD)/fwdv-capture: src/capture.c $(DEV)
 	$(CC) $(CFLAGS) $^ $(SYSLIBS) -o $@
 
-$(BUILD)/firewirerecorder-app: src/viewer.m $(ENGINE)
+$(BUILD)/firewirerecorder-app: src/viewer.m $(ENGINE) $(BUILD)/updater.o $(BUILD)/updater_mac.o
 	$(CC) $(CFLAGS) -fobjc-arc -Wno-unused-parameter -c src/viewer.m -o $(BUILD)/viewer.o
 	$(CC) $(CFLAGS) $(BUILD)/viewer.o $(filter-out src/viewer.m,$^) $(SYSLIBS) \
 	    -framework Cocoa -framework AVFoundation -framework QuartzCore -framework AudioUnit \

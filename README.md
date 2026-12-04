@@ -118,6 +118,10 @@ Apple Inc.; FireWireRecorder is not affiliated with or endorsed by Apple. The ic
 public-domain FireWire logo on Wikimedia Commons (`resources/icon`).
 
 
+## Updates
+
+FireWireRecorder checks GitHub for a newer release when it starts and offers to install it (the Linux build asks with zenity or kdialog, and only shows the release page address without one). Set `FIREWIRERECORDER_NO_UPDATE_CHECK=1` to turn the check off.
+
 ---
 
 ## Contact

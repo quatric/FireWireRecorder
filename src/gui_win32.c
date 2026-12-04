@@ -21,6 +21,7 @@
 #include <string.h>
 
 #include "app_core.h"
+#include "updater.h"
 
 enum { TAPE_REW, TAPE_PLAY, TAPE_PAUSE, TAPE_STOP, TAPE_FF, TAPE_BUTTONS };
 static const fwdv_cmd_t tape_cmds[TAPE_BUTTONS] = { FWDV_REWIND, FWDV_PLAY, FWDV_PAUSE, FWDV_STOP, FWDV_FFWD };
@@ -887,6 +888,7 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
     HACCEL accel = CreateAcceleratorTableW(acc, sizeof(acc) / sizeof(acc[0]));
 
     ShowWindow(G.wnd, show);
+    upd_win_start(G.wnd, "FireWireRecorder");
     SetTimer(G.wnd, TIMER_FRAME, 15, NULL);
     SetTimer(G.wnd, TIMER_UI, 50, NULL);
     tick_ui();
