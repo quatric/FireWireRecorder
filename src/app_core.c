@@ -892,6 +892,15 @@ void app_timestamped_path(const char *folder, const char *ext, char *out, int le
     int sep = fl && folder[fl - 1] != '/' && folder[fl - 1] != '\\';
     snprintf(out, (size_t)len, "%s%s" APP_NAME " %s.%s", folder, sep ? (DIR_SEP == '/' ? "/" : "\\") : "", stamp,
              ext);
+    /* a second file in the same second (two snapshots, or a quick stop and start) must not overwrite the first */
+    for (int n = 2; n < 1000; n++) {
+        FILE *f = app_fopen(out, "rb");
+        if (!f)
+            break;
+        fclose(f);
+        snprintf(out, (size_t)len, "%s%s" APP_NAME " %s (%d).%s", folder,
+                 sep ? (DIR_SEP == '/' ? "/" : "\\") : "", stamp, n, ext);
+    }
 }
 
 void app_default_folder(char *out, int len)
@@ -1006,7 +1015,7 @@ void app_set_setting_str(const char *key, const char *v)
             if (!strncmp(line, key, kl) && line[kl] == '=')
                 continue;
             size_t n = strlen(line);
-            if (used + n + 1 > cap) {
+            if (used + n + 2 > cap) {
                 char *b = realloc(all, cap *= 2);
                 if (!b)
                     break;
@@ -1014,6 +1023,8 @@ void app_set_setting_str(const char *key, const char *v)
             }
             memcpy(all + used, line, n + 1);
             used += n;
+            if (n && line[n - 1] != '\n') /* a last line without a newline would swallow the new key */
+                all[used++] = '\n', all[used] = 0;
         }
         fclose(f);
     }
@@ -1072,6 +1083,13 @@ int app_record_start(app_t *a, const char *folder, int format, char *path, int p
     }
     if (format < 0 || format >= APP_FORMATS)
         format = APP_FMT_DV;
+    pthread_mutex_lock(&a->data_lock);
+    int busy = a->rec != NULL || a->enc != NULL;
+    pthread_mutex_unlock(&a->data_lock);
+    if (busy) { /* a second recording would replace the first, which would then never be closed */
+        snprintf(err, (size_t)errlen, "Already recording");
+        return -1;
+    }
     make_dir(folder);
     app_timestamped_path(folder, format == APP_FMT_DV && a->hdv ? "m2t" : app_format_ext[format], path, pathlen);
     sink_t *s = NULL;
@@ -1262,7 +1280,7 @@ int app_parse_stop_after(const char *text)
         return 0;
     char *end;
     double v = strtod(buf, &end);
-    if (end == buf || v < 0)
+    if (end == buf || !(v >= 0 && v < 1e9)) /* also rejects nan, and keeps the casts below in range */
         return -1;
     double minutes;
     if (*end == ':') { /* h:mm */
