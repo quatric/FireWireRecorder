@@ -24,14 +24,14 @@ static int mono_clock(struct timespec *ts)
 #define clock_gettime(clk, ts) mono_clock(ts)
 #endif
 
-static volatile int done, done_ok;
+static int done, done_ok;
 static char done_path[1100];
 static void rec_done(void *u, int ok, const char *p)
 {
     (void)u;
     snprintf(done_path, sizeof(done_path), "%s", p);
-    done_ok = ok;
-    done = 1;
+    __atomic_store_n(&done_ok, ok, __ATOMIC_RELEASE);
+    __atomic_store_n(&done, 1, __ATOMIC_RELEASE);
 }
 
 /* the DV data code: a frame with REC DATE/REC TIME packs in its VAUX, and one with them in the subcode only */
@@ -127,20 +127,26 @@ int main(int argc, char **argv)
     else
         printf("snapshot %s\n", path);
     for (int fmt = 0; fmt < APP_FORMATS; fmt++) {
-        done = 0;
+        __atomic_store_n(&done, 0, __ATOMIC_RELAXED);
         if (app_record_start(a, dir, fmt, path, sizeof(path), err, sizeof(err))) {
             fprintf(stderr, "FAIL record %s: %s\n", app_format_names[fmt], err);
+            free(f);
+            app_close(a);
             return 1;
         }
         sleep(4);
         printf("%s: recorded %.1f s, %.2f MB\n", app_format_names[fmt], app_record_seconds(a),
                app_record_bytes(a) / 1e6);
         app_record_stop(a, rec_done, NULL);
-        while (!done)
+        while (!__atomic_load_n(&done, __ATOMIC_ACQUIRE))
             usleep(10000);
-        printf("saved %s ok=%d\n", done_path, done_ok);
-        if (!done_ok)
+        int ok = __atomic_load_n(&done_ok, __ATOMIC_RELAXED);
+        printf("saved %s ok=%d\n", done_path, ok);
+        if (!ok) {
+            free(f);
+            app_close(a);
             return 1;
+        }
     }
     /* preview off: no new frames, sound still there */
     app_set_preview(a, 0);
@@ -160,6 +166,7 @@ int main(int argc, char **argv)
     for (int i = 0; i < 60; i++, usleep(16000))
         got += app_get_frame(a, f, w, h, &seq);
     printf("preview on again: %d new frames\n", got);
+    free(f);
     app_close(a);
-    return frames > 0 && done_ok ? 0 : 1;
+    return frames > 0 && __atomic_load_n(&done_ok, __ATOMIC_RELAXED) ? 0 : 1;
 }

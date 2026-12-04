@@ -162,6 +162,8 @@ int main(int argc, char **argv)
     if ((r = fwdv_start(d, on_frame, NULL))) {
         fprintf(stderr, "fwdv-capture: cannot receive: %s\n", fwdv_strerror(r));
         fwdv_close(d);
+        if (g_out != stdout)
+            fclose(g_out);
         return 1;
     }
     if (play && (r = fwdv_transport(d, FWDV_PLAY)))

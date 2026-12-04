@@ -803,8 +803,9 @@ static void rec_done(void *user, int ok, const char *path);
 static void rec_done(void *user, int ok, const char *path)
 {
     NSAutoreleasePool *pool = [[NSAutoreleasePool alloc] init];
+    NSString *p = path ? ([NSString stringWithUTF8String:path] ?: @"") : @"";
     NSDictionary *info = [NSDictionary dictionaryWithObjectsAndKeys:[NSNumber numberWithBool:ok != 0], @"ok",
-                                                                    [NSString stringWithUTF8String:path], @"path", nil];
+                                                                    p, @"path", nil];
     [(Controller *)user performSelectorOnMainThread:@selector(recordingDone:) withObject:info waitUntilDone:NO];
     [pool release];
 }

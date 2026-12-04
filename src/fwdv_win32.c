@@ -437,8 +437,12 @@ int fwdv_open(fwdv_t **out)
     InitializeCriticalSection(&d->lock);
     d->req_event = CreateEventW(NULL, FALSE, FALSE, NULL);
     d->done_event = CreateEventW(NULL, FALSE, FALSE, NULL);
-    d->thread = CreateThread(NULL, 0, com_thread, d, 0, NULL);
-    if (!d->req_event || !d->done_event || !d->thread) {
+    if (!d->req_event || !d->done_event || !(d->thread = CreateThread(NULL, 0, com_thread, d, 0, NULL))) {
+        if (d->req_event)
+            CloseHandle(d->req_event);
+        if (d->done_event)
+            CloseHandle(d->done_event);
+        DeleteCriticalSection(&d->lock);
         free(d);
         return FWDV_ERR_IO;
     }

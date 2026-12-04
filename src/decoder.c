@@ -227,21 +227,28 @@ static int exe_dir(char *out, size_t len)
 /* GUI apps get a minimal PATH, so also try the usual Homebrew/MacPorts places */
 #define EXTRA_DIRS ":/opt/homebrew/bin:/usr/local/bin:/opt/local/bin:/usr/bin"
 
+static pthread_mutex_t g_spawn_lock = PTHREAD_MUTEX_INITIALIZER;
+
 static int spawn(decoder_t *d, const char *ffmpeg, const char *const *args, char *err, int errlen)
 {
     int ip[2], op[2];
+    pthread_mutex_lock(&g_spawn_lock);
     if (pipe(ip)) {
+        pthread_mutex_unlock(&g_spawn_lock);
         snprintf(err, (size_t)errlen, "pipe: %s", strerror(errno));
         return -1;
     }
     if (pipe(op)) {
+        pthread_mutex_unlock(&g_spawn_lock);
         snprintf(err, (size_t)errlen, "pipe: %s", strerror(errno));
         close(ip[0]);
         close(ip[1]);
         return -1;
     }
+    fcntl(ip[0], F_SETFD, FD_CLOEXEC);
     fcntl(ip[1], F_SETFD, FD_CLOEXEC);
     fcntl(op[0], F_SETFD, FD_CLOEXEC);
+    fcntl(op[1], F_SETFD, FD_CLOEXEC);
 
     const char *argv[64];
     int n = 0;
@@ -278,6 +285,7 @@ static int spawn(decoder_t *d, const char *ffmpeg, const char *const *args, char
 #endif
     close(ip[0]);
     close(op[1]);
+    pthread_mutex_unlock(&g_spawn_lock);
     if (rc) {
         snprintf(err, (size_t)errlen, "cannot start %s: %s", ffmpeg, strerror(rc));
         close(ip[1]);
@@ -338,15 +346,16 @@ static void close_out(decoder_t *d) { close(d->out); }
 
 #endif
 
-const char *dec_find_ffmpeg(void)
+static const char *find_ffmpeg(char *found, size_t foundlen)
 {
-    static char found[4096];
     const char *env = getenv("FWDV_FFMPEG");
-    if (env && is_file(env))
-        return env;
+    if (env && is_file(env)) {
+        snprintf(found, foundlen, "%s", env);
+        return found;
+    }
     char dir[4096];
     if (exe_dir(dir, sizeof(dir)) == 0) {
-        snprintf(found, sizeof(found), "%s" DIR_SEP EXE_NAME, dir);
+        snprintf(found, foundlen, "%s" DIR_SEP EXE_NAME, dir);
         if (is_file(found))
             return found;
     }
@@ -354,11 +363,17 @@ const char *dec_find_ffmpeg(void)
     char buf[8192];
     snprintf(buf, sizeof(buf), "%s" EXTRA_DIRS, path ? path : "");
     for (char *save = NULL, *d = strtok_r(buf, PATH_SEP, &save); d; d = strtok_r(NULL, PATH_SEP, &save)) {
-        snprintf(found, sizeof(found), "%s" DIR_SEP EXE_NAME, d);
+        snprintf(found, foundlen, "%s" DIR_SEP EXE_NAME, d);
         if (is_file(found))
             return found;
     }
     return NULL;
+}
+
+const char *dec_find_ffmpeg(void)
+{
+    static char found[4096];
+    return find_ffmpeg(found, sizeof(found));
 }
 
 static void *reader(void *arg)
@@ -390,7 +405,8 @@ static void discard(const uint8_t *data, size_t len, void *user) { (void)data, (
 decoder_t *dec_start_queue(const char *const *args, size_t chunk, dec_out_cb cb, void *user, size_t queue, char *err,
                            int errlen)
 {
-    const char *ffmpeg = dec_find_ffmpeg();
+    char ffbuf[4096];
+    const char *ffmpeg = find_ffmpeg(ffbuf, sizeof(ffbuf));
     if (!ffmpeg) {
         snprintf(err, (size_t)errlen,
 #ifdef _WIN32
@@ -427,7 +443,7 @@ decoder_t *dec_start_queue(const char *const *args, size_t chunk, dec_out_cb cb,
     return d;
 }
 
-int dec_feed(decoder_t *d, const uint8_t *data, size_t len) { return sink_push(d->feed, data, len); }
+int dec_feed(decoder_t *d, const uint8_t *data, size_t len) { return d ? sink_push(d->feed, data, len) : -1; }
 
 uint64_t dec_dropped(decoder_t *d) { return d ? sink_dropped(d->feed) : 0; }
 

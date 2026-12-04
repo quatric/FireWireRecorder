@@ -207,6 +207,9 @@ int fwdv_open(fwdv_t **out)
             result = e == kIOReturnExclusiveAccess ? FWDV_ERR_BUSY : FWDV_ERR_IO;
             (*d->avc)->Release(d->avc);
             IODestroyPlugInInterface(d->plugin);
+            pthread_mutex_destroy(&d->avc_lock);
+            pthread_mutex_destroy(&d->lock);
+            pthread_cond_destroy(&d->cv);
             free(d);
             IOObjectRelease(s);
             continue;
@@ -215,6 +218,9 @@ int fwdv_open(fwdv_t **out)
             (*d->avc)->close(d->avc);
             (*d->avc)->Release(d->avc);
             IODestroyPlugInInterface(d->plugin);
+            pthread_mutex_destroy(&d->avc_lock);
+            pthread_mutex_destroy(&d->lock);
+            pthread_cond_destroy(&d->cv);
             free(d);
             IOObjectRelease(s);
             continue;
@@ -243,10 +249,16 @@ void fwdv_close(fwdv_t *d)
     if (!d)
         return;
     fwdv_stop(d);
+#ifndef LEGACY_MAC
+    fwdv_send_stop(d, 0);
+#endif
     (*d->avc)->close(d->avc);
     (*d->avc)->Release(d->avc);
     IODestroyPlugInInterface(d->plugin);
     IOObjectRelease(d->unit);
+    pthread_mutex_destroy(&d->avc_lock);
+    pthread_mutex_destroy(&d->lock);
+    pthread_cond_destroy(&d->cv);
     free(d);
 }
 
@@ -492,6 +504,9 @@ int fwdv_start(fwdv_t *d, fwdv_frame_cb cb, void *user)
     g_rx = d;
     if (pthread_create(&d->thread, NULL, rx_thread, d)) {
         d->thread = 0;
+        g_rx = NULL;
+        free(d->bufs);
+        d->bufs = NULL;
         return FWDV_ERR_IO;
     }
     pthread_mutex_lock(&d->lock);
@@ -503,6 +518,8 @@ int fwdv_start(fwdv_t *d, fwdv_frame_cb cb, void *user)
         pthread_join(d->thread, NULL);
         d->thread = 0;
         g_rx = NULL;
+        free(d->bufs);
+        d->bufs = NULL;
     }
     return r;
 }
@@ -748,8 +765,11 @@ int fwdv_send_start(fwdv_t *d, int pal)
         return FWDV_ERR_BUSY; /* receiving: fwdv_stop first */
     if (!d->tx_q && !(d->tx_q = calloc(TXQ, DV_FRAME_625)))
         return FWDV_ERR_IO;
-    if (!d->bufs && !(d->bufs = calloc(NPKT, PKTSZ)))
+    if (!d->bufs && !(d->bufs = calloc(NPKT, PKTSZ))) {
+        free(d->tx_q);
+        d->tx_q = NULL;
         return FWDV_ERR_IO;
+    }
     pthread_mutex_init(&d->tx_lock, NULL);
     pthread_cond_init(&d->tx_cv, NULL);
     d->tx_head = d->tx_count = d->tx_draining = 0;
@@ -759,6 +779,13 @@ int fwdv_send_start(fwdv_t *d, int pal)
     g_rx = d;
     if (pthread_create(&d->tx_thread, NULL, tx_thread_main, d)) {
         d->tx_thread = 0;
+        g_rx = NULL;
+        pthread_mutex_destroy(&d->tx_lock);
+        pthread_cond_destroy(&d->tx_cv);
+        free(d->bufs);
+        d->bufs = NULL;
+        free(d->tx_q);
+        d->tx_q = NULL;
         return FWDV_ERR_IO;
     }
     pthread_mutex_lock(&d->lock);
@@ -770,6 +797,12 @@ int fwdv_send_start(fwdv_t *d, int pal)
         pthread_join(d->tx_thread, NULL);
         d->tx_thread = 0;
         g_rx = NULL;
+        pthread_mutex_destroy(&d->tx_lock);
+        pthread_cond_destroy(&d->tx_cv);
+        free(d->bufs);
+        d->bufs = NULL;
+        free(d->tx_q);
+        d->tx_q = NULL;
     }
     return r;
 }
@@ -824,6 +857,8 @@ void fwdv_send_stop(fwdv_t *d, int drain)
     d->tx_thread = 0;
     d->loop = NULL;
     g_rx = NULL;
+    pthread_mutex_destroy(&d->tx_lock);
+    pthread_cond_destroy(&d->tx_cv);
     free(d->bufs);
     d->bufs = NULL;
     free(d->tx_q);

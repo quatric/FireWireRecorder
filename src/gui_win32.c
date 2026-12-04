@@ -574,8 +574,11 @@ static void tick_ui(void)
         int s = (int)app_record_seconds(G.app);
         snprintf(t, sizeof(t), "%02d:%02d:%02d", s / 3600, s / 60 % 60, s % 60);
         set_text(G.time, t);
+        int fmt = sel(G.format);
+        if (fmt < 0 || fmt >= APP_FORMATS)
+            fmt = 0;
         char full[800];
-        snprintf(full, sizeof(full), "Recording %s %.1f MB \xe2\x80\x94 %s", app_format_names[sel(G.format)],
+        snprintf(full, sizeof(full), "Recording %s %.1f MB \xe2\x80\x94 %s", app_format_names[fmt],
                  app_record_bytes(G.app) / 1e6, status);
         set_text(G.status, full);
     } else {

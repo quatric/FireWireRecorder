@@ -852,6 +852,7 @@ static const fwdv_cmd_t tape_cmds[TAPE_BUTTONS] = { FWDV_REWIND, FWDV_PLAY, FWDV
     int mins = app_parse_stop_after(_stopAfterPopup.stringValue.UTF8String);
     if (mins < 0)
         mins = (int)[NSUserDefaults.standardUserDefaults integerForKey:@"stopAfterMinutes"]; /* not a time: keep the last one */
+    mins = MAX(0, MIN(APP_STOP_AFTER_MAX, mins));
     char lb[48];
     app_stop_after_label(mins, lb, sizeof(lb));
     _stopAfterPopup.stringValue = @(lb);
@@ -924,6 +925,8 @@ static const fwdv_cmd_t tape_cmds[TAPE_BUTTONS] = { FWDV_REWIND, FWDV_PLAY, FWDV
 
 - (BOOL)validateMenuItem:(NSMenuItem *)item
 {
+    if (!g_app)
+        return NO;
     if (item.action == @selector(toggleRecord:)) {
         item.title = app_is_recording(g_app) ? @"Stop Recording" : @"Start Recording";
         return !_finishing && (app_is_recording(g_app) || app_state(g_app) == APP_STREAMING);
@@ -973,7 +976,7 @@ static const fwdv_cmd_t tape_cmds[TAPE_BUTTONS] = { FWDV_REWIND, FWDV_PLAY, FWDV
 static void rec_done(void *user, int ok, const char *path)
 {
     AppDelegate *self = (__bridge AppDelegate *)user;
-    NSString *p = [NSString stringWithUTF8String:path];
+    NSString *p = path ? ([NSString stringWithUTF8String:path] ?: @"") : @"";
     dispatch_async(dispatch_get_main_queue(), ^{
         [self recordingFinished:ok path:p];
     });
@@ -997,9 +1000,11 @@ static void rec_done(void *user, int ok, const char *path)
     set_symbol(_recordButton, @"record.circle", nil);
     _formatPopup.enabled = _folderButton.enabled = YES;
     _preview.badge.hidden = YES;
-    if (ok) {
+    if (ok && path.length > 0) {
         _savedMessage = [@"Saved " stringByAppendingString:path.lastPathComponent];
         [NSWorkspace.sharedWorkspace activateFileViewerSelectingURLs:@[ [NSURL fileURLWithPath:path] ]];
+    } else if (ok) {
+        _savedMessage = @"Saved recording";
     } else {
         _savedMessage = @"Recording failed: the file could not be written";
     }
@@ -1061,6 +1066,11 @@ static CVReturn display_link_cb(CVDisplayLinkRef link, const CVTimeStamp *now, c
     }
     CGColorSpaceRef cs = CGColorSpaceCreateDeviceRGB();
     CGDataProviderRef dp = CGDataProviderCreateWithData(NULL, buf, bytes, free_frame);
+    if (!dp) {
+        free(buf);
+        CGColorSpaceRelease(cs);
+        return;
+    }
     CGImageRef img = CGImageCreate((size_t)w, (size_t)h, 8, 32, (size_t)w * 4, cs,
                                    kCGBitmapByteOrder32Little | (CGBitmapInfo)kCGImageAlphaNoneSkipFirst, dp, NULL,
                                    false, kCGRenderingIntentDefault);
@@ -1169,7 +1179,8 @@ static OSStatus output_unit_render(void *ref, AudioUnitRenderActionFlags *flags,
                                    UInt32 bus, UInt32 n, AudioBufferList *abl)
 {
     (void)ref, (void)ts, (void)bus;
-    if (!app_audio_render_float(g_app, abl->mBuffers[0].mData, abl->mBuffers[1].mData, (int)n))
+    if (!g_app || abl->mNumberBuffers < 2 ||
+        !app_audio_render_float(g_app, abl->mBuffers[0].mData, abl->mBuffers[1].mData, (int)n))
         *flags |= kAudioUnitRenderAction_OutputIsSilence;
     return noErr;
 }
@@ -1184,7 +1195,8 @@ static OSStatus output_unit_render(void *ref, AudioUnitRenderActionFlags *flags,
                renderBlock:^OSStatus(BOOL *silence, const AudioTimeStamp *ts, AVAudioFrameCount n,
                                      AudioBufferList *abl) {
                    (void)ts;
-                   *silence = !app_audio_render_float(g_app, abl->mBuffers[0].mData, abl->mBuffers[1].mData, (int)n);
+                   *silence = !g_app || abl->mNumberBuffers < 2 ||
+                              !app_audio_render_float(g_app, abl->mBuffers[0].mData, abl->mBuffers[1].mData, (int)n);
                    return noErr;
                }];
         [_engine attachNode:src];

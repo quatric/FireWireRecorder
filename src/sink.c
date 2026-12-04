@@ -21,6 +21,12 @@ static void *writer(void *arg)
 {
     sink_t *s = arg;
     uint8_t *chunk = malloc(256 * 1024);
+    if (!chunk) {
+        pthread_mutex_lock(&s->lock);
+        s->failed = 1;
+        pthread_mutex_unlock(&s->lock);
+        return NULL;
+    }
     for (;;) {
         pthread_mutex_lock(&s->lock);
         while (!s->count && !s->closing)
@@ -37,10 +43,16 @@ static void *writer(void *arg)
         s->count -= n;
         pthread_mutex_unlock(&s->lock);
 
-        if (!s->failed) {
-            if (s->fn(s->ctx, chunk, n))
+        int failed;
+        pthread_mutex_lock(&s->lock);
+        failed = s->failed;
+        pthread_mutex_unlock(&s->lock);
+        if (!failed) {
+            if (s->fn(s->ctx, chunk, n)) {
+                pthread_mutex_lock(&s->lock);
                 s->failed = 1;
-            else {
+                pthread_mutex_unlock(&s->lock);
+            } else {
                 pthread_mutex_lock(&s->lock);
                 s->written += n;
                 pthread_mutex_unlock(&s->lock);
@@ -67,6 +79,8 @@ sink_t *sink_start(size_t capacity, sink_write_fn fn, void *ctx)
     pthread_mutex_init(&s->lock, NULL);
     pthread_cond_init(&s->cond, NULL);
     if (pthread_create(&s->thread, NULL, writer, s)) {
+        pthread_mutex_destroy(&s->lock);
+        pthread_cond_destroy(&s->cond);
         free(s->buf);
         free(s);
         return NULL;
@@ -76,9 +90,11 @@ sink_t *sink_start(size_t capacity, sink_write_fn fn, void *ctx)
 
 int sink_push(sink_t *s, const uint8_t *p, size_t n)
 {
+    if (!s)
+        return -1;
     int r = 0;
     pthread_mutex_lock(&s->lock);
-    if (s->closing || s->failed || s->count + n > s->cap) {
+    if (s->closing || s->failed || n > s->cap - s->count) {
         s->dropped += n;
         r = -1;
     } else {
@@ -127,4 +143,10 @@ uint64_t sink_dropped(sink_t *s)
     return v;
 }
 
-int sink_failed(sink_t *s) { return s->failed; }
+int sink_failed(sink_t *s)
+{
+    pthread_mutex_lock(&s->lock);
+    int v = s->failed;
+    pthread_mutex_unlock(&s->lock);
+    return v;
+}
