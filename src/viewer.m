@@ -501,6 +501,14 @@ static const fwdv_cmd_t tape_cmds[TAPE_BUTTONS] = { FWDV_REWIND, FWDV_PLAY, FWDV
     [self buildMenu];
     [self buildWindow];
     g_app = app_start();
+    if (!g_app) {
+        NSAlert *a = [NSAlert new];
+        a.messageText = @APP_NAME " cannot start";
+        a.informativeText = @"Out of memory or threads.";
+        [a runModal];
+        [NSApp terminate:nil];
+        return;
+    }
     app_set_monitor(g_app, [ud boolForKey:@"monitor"]);
     app_set_preview(g_app, [ud boolForKey:@"preview"]);
     [self applyStopAfter];

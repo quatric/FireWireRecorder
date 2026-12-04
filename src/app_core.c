@@ -1048,8 +1048,11 @@ void app_set_setting_str(const char *key, const char *v)
             size_t n = strlen(line);
             if (used + n + 2 > cap) {
                 char *b = realloc(all, cap *= 2);
-                if (!b)
-                    break;
+                if (!b) {
+                    fclose(f);
+                    free(all);
+                    return;
+                }
                 all = b;
             }
             memcpy(all + used, line, n + 1);

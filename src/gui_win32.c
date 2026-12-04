@@ -904,6 +904,12 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
         }
     }
     app_close(G.app); /* finishes a recording still in progress */
+    free(G.frame);
+    DestroyAcceleratorTable(accel);
+    DeleteObject(G.font);
+    DeleteObject(G.time_font);
+    DeleteObject(G.badge_font);
+    DeleteObject(G.msg_font);
     CoUninitialize();
     return 0;
 }

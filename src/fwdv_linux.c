@@ -246,16 +246,19 @@ static void answer_request(fwdv_t *d, uint32_t handle)
  */
 static int wait_event(fwdv_t *d, int64_t deadline, int want_resp, int op, uint8_t *data, int *len)
 {
-    static uint8_t buf[4096 + 256] __attribute__((aligned(8)));
+    uint8_t buf[4096 + 256] __attribute__((aligned(8)));
     for (;;) {
         int left = (int)(deadline - now_ms());
         if (left <= 0)
             return FWDV_ERR_IO;
         struct pollfd p = { d->fd, POLLIN, 0 };
         int r = poll(&p, 1, left);
-        if (r < 0 && errno == EINTR)
-            continue;
-        if (r <= 0)
+        if (r < 0) {
+            if (errno == EINTR)
+                continue;
+            return errno_to_fwdv(errno);
+        }
+        if (r == 0)
             continue;
         if (p.revents & (POLLHUP | POLLERR))
             return FWDV_ERR_GONE;
@@ -466,7 +469,7 @@ static int queue_slots(fwdv_t *d, unsigned first, unsigned count)
 static void *rx_thread(void *arg)
 {
     fwdv_t *d = arg;
-    static uint8_t buf[sizeof(struct fw_cdev_event_iso_interrupt) + 4096] __attribute__((aligned(8)));
+    uint8_t buf[sizeof(struct fw_cdev_event_iso_interrupt) + 4096] __attribute__((aligned(8)));
     while (__atomic_load_n(&d->running, __ATOMIC_ACQUIRE)) {
         struct pollfd p = { d->ifd, POLLIN, 0 };
         int r = poll(&p, 1, 100);
@@ -475,12 +478,14 @@ static void *rx_thread(void *arg)
         if (p.revents & (POLLHUP | POLLERR))
             break;
         ssize_t n = read(d->ifd, buf, sizeof(buf));
-        if (n < (ssize_t)sizeof(struct fw_cdev_event_common))
+        if (n < (ssize_t)sizeof(struct fw_cdev_event_iso_interrupt))
             continue;
         union fw_cdev_event *ev = (union fw_cdev_event *)buf;
         if (ev->common.type != FW_CDEV_EVENT_ISO_INTERRUPT)
             continue;
-        unsigned count = ev->iso_interrupt.header_length / 4, first = d->head;
+        size_t max_hdr = (size_t)n - offsetof(struct fw_cdev_event_iso_interrupt, header);
+        size_t hdr_len = ev->iso_interrupt.header_length < max_hdr ? ev->iso_interrupt.header_length : max_hdr;
+        unsigned count = (unsigned)(hdr_len / 4), first = d->head;
         for (unsigned i = 0; i < count; i++) {
             uint32_t h = ev->iso_interrupt.header[i];
             const uint8_t *hb = (const uint8_t *)&h; /* the packet header, big-endian */

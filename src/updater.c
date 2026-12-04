@@ -182,8 +182,13 @@ int upd_install(const upd_t *u, char *err, int errlen)
     FILE *f;
     int ok = 0;
     asset_url(u, url, sizeof url);
-    GetTempPathA(MAX_PATH, path);
-    snprintf(path + strlen(path), 64, "%s-update.exe", u->app);
+    path[0] = 0;
+    DWORD tp = GetTempPathA(MAX_PATH, path);
+    if (!tp || tp >= MAX_PATH) {
+        say(err, errlen, "Cannot find temporary folder.");
+        return 1;
+    }
+    snprintf(path + tp, sizeof path - tp, "%s-update.exe", u->app);
     h = win_open(&s, url);
     if (!h) {
         say(err, errlen, "Could not reach GitHub.");
@@ -222,6 +227,11 @@ int upd_install(const upd_t *u, char *err, int errlen)
         memset(&si, 0, sizeof si);
         si.cb = sizeof si;
         GetTempPathA(MAX_PATH, tmp);
+        if (!tmp[0]) {
+            remove(path);
+            say(err, errlen, "Cannot find temporary folder.");
+            return 1;
+        }
         snprintf(bat, sizeof bat, "%s%s-update.bat", tmp, u->app);
         f = fopen(bat, "w");
         if (f) {
@@ -233,6 +243,8 @@ int upd_install(const upd_t *u, char *err, int errlen)
             ok = 0;
         snprintf(cmd, sizeof cmd, "cmd /c \"%s\"", bat);
         if (!ok || !CreateProcessA(NULL, cmd, NULL, NULL, FALSE, CREATE_NO_WINDOW, NULL, NULL, &si, &pi)) {
+            remove(bat);
+            remove(path);
             say(err, errlen, "Could not start the downloaded installer.");
             return 1;
         }

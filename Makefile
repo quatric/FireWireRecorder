@@ -68,11 +68,15 @@ app: $(BUILD)/firewirerecorder-app resources/Info.plist resources/AppIcon.icns $
 $(BUILD)/test_engine: tests/test_engine.c $(ENGINE)
 	$(CC) $(CFLAGS) $^ $(SYSLIBS) -o $@
 
+$(BUILD)/test_updater: tests/test_updater.c src/updater.c
+	$(CC) $(CFLAGS) $^ -o $@
+
 $(BUILD)/sample.dv:
 	ffmpeg -v error -y -f lavfi -i "testsrc2=size=720x480:rate=30000/1001" \
 	    -f lavfi -i "sine=frequency=440:sample_rate=48000" -t 12 -target ntsc-dv -ac 2 $@
 
-test: $(BUILD)/test_engine $(BUILD)/sample.dv
+test: $(BUILD)/test_engine $(BUILD)/test_updater $(BUILD)/sample.dv
+	$(BUILD)/test_updater
 	mkdir -p $(BUILD)/test-out
 	FWDV_FFMPEG=$${FWDV_FFMPEG:-$(CURDIR)/$(FFMPEG)} FWDV_REPLAY="$${SAMPLE:-$(BUILD)/sample.dv}" \
 	    $(BUILD)/test_engine $(BUILD)/test-out

@@ -50,9 +50,9 @@ static const char *g_app;
     char err[256] = "";
     [d getBytes:&u length:sizeof u];
     int rc = upd_install(&u, err, sizeof err);
+    NSString *msg = [NSString stringWithUTF8String:err] ?: @"Update failed";
     [self performSelectorOnMainThread:@selector(installed:)
-                           withObject:[NSArray arrayWithObjects:[NSNumber numberWithInt:rc],
-                                                                [NSString stringWithUTF8String:err], d, nil]
+                           withObject:[NSArray arrayWithObjects:[NSNumber numberWithInt:rc], msg, d, nil]
                         waitUntilDone:NO];
     [pool release];
 }
@@ -77,5 +77,5 @@ static const char *g_app;
 void upd_mac_start(const char *app)
 {
     g_app = app;
-    [NSThread detachNewThreadSelector:@selector(check:) toTarget:[[UpdaterUI alloc] init] withObject:nil];
+    [NSThread detachNewThreadSelector:@selector(check:) toTarget:[[[UpdaterUI alloc] init] autorelease] withObject:nil];
 }
