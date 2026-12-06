@@ -46,7 +46,7 @@ sa_output_t *sa_output_start(int rate, sa_output_cb cb, void *user)
     if (!out)
         return NULL;
     WAVEFORMATEX wf = { WAVE_FORMAT_PCM, 2, (DWORD)rate, (DWORD)rate * 4, 4, 16, 0 };
-    out->event = CreateEventW(NULL, FALSE, FALSE, NULL);
+    out->event = CreateEventA(NULL, FALSE, FALSE, NULL);
     if (!out->event ||
         waveOutOpen(&out->wo, WAVE_MAPPER, &wf, (DWORD_PTR)out->event, 0, CALLBACK_EVENT) != MMSYSERR_NOERROR) {
         if (out->event)

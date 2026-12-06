@@ -81,7 +81,7 @@ jobs:
       - run: echo "VERSION=$(case $GITHUB_REF in (refs/tags/v*) echo ${GITHUB_REF_NAME#v} ;; (*) echo 0.0.0-dev ;; esac)" >> "$GITHUB_ENV"
       - uses: mlugg/setup-zig@v2
         with: { version: 0.17.0 }
-      - run: sudo apt-get update && sudo apt-get install -y nasm nsis p7zip-full
+      - run: sudo apt-get update && sudo apt-get install -y nasm nsis p7zip-full gcc-mingw-w64-i686-posix binutils-mingw-w64-i686
       - name: llvm-mingw (msvcrt)
         run: |
           curl -fsSL -o "$RUNNER_TEMP/lm.tar.xz" \
@@ -90,6 +90,10 @@ jobs:
           tar -C "$RUNNER_TEMP" -xJf "$RUNNER_TEMP/lm.tar.xz"
           echo "$RUNNER_TEMP/$LLVM_MINGW/bin" >> "$GITHUB_PATH"
       - run: scripts/build-all.sh x86_64-windows-gnu x86-windows-gnu aarch64-windows-gnu
+      - name: Windows 98 SE build (GCC against msvcrt, no SSE2)
+        run: scripts/build-all.sh x86-win98
+      - name: Check Windows 98 compatibility of the x86-win98 build
+        run: for f in dist/x86-win98/*.exe; do scripts/check-win9x.sh "$f"; done
       - name: Check Windows 7 compatibility (no Universal CRT)
         run: |
           bad=0
@@ -110,6 +114,8 @@ jobs:
             makensis -V2 -DARCH=$a -DVERSION=$v -DSRC="$PWD/dist/$n" \
               -DOUTFILE="$PWD/out/FireWireRecorder-$a-windows-setup.exe" installer/windows.nsi
           done
+          cp README.md dist/x86-win98/
+          (cd dist && zip -qr "../out/FireWireRecorder-x86-windows-98se.zip" x86-win98)
       - uses: actions/upload-artifact@v4
         with: { name: windows, path: out/* }
 

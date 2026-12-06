@@ -34,6 +34,7 @@ is handled but untested.
 | macOS 10.9 and later | `FireWireRecorder.app`, Universal 2 (Intel + Apple silicon) |
 | Mac OS X 10.3–10.8 | `FireWireRecorder Legacy.app`, PowerPC + i386 (x264 on i386 only) |
 | Windows 7 and later | x86_64, x86, ARM64: app + `fwdv-capture`, zip or setup program |
+| Windows 98 Second Edition, Me, 2000 | x86 only, `FireWireRecorder-x86-windows-98se.zip`: raw DV recording and tape control (see below) |
 | Linux | `fwdv-capture` command line recorder (x86_64, x86, aarch64, armhf; glibc 2.31+ or static musl) |
 
 macOS 26 no longer supports FireWire at all; use macOS 15 or earlier (a Thunderbolt to FireWire
@@ -43,6 +44,17 @@ On **Windows**, the camcorder uses Windows' own DV driver (MSDV, "Microsoft DV C
 which Windows installs by itself when the camcorder is plugged in; FireWireRecorder talks to it
 through DirectShow. Windows on Arm has no FireWire driver, so that build is only useful where one
 exists.
+
+**Windows 98 SE** is the first Windows with FireWire (1394) support, and the `x86-win98` build runs there
+(and on Me and 2000). It is a separate x86 program built with MinGW-w64 against `msvcrt.dll`, Windows 4.0 in
+its header, no SSE2 and no Unicode-only calls. ffmpeg does not run on those systems, so this build has
+no live preview, no sound monitor, no MPEG-2 or x264 and no self-update: it records the DV stream as it
+comes off the tape into a `.dv` file, with the full tape control, timecode and "Stop at end of tape" /
+"Stop after" options. Windows 98 needs DirectX 8.1 or later (for DirectShow) and the DV driver that comes
+with it for the camcorder. Windows 98 can only use FAT32 disks, where a file stops at 4 GB (about 19
+minutes of DV): start a new recording before that. Settings are kept in `settings.ini` next to the
+program. `scripts/check-win9x.sh` fails the release build if the program imports anything 98 lacks. This
+build has not been run on real Windows 98 hardware yet; please report what you find.
 
 On **Linux**, `fwdv-capture` uses the kernel's FireWire stack (`firewire-ohci`, `/dev/fw*`). The
 device nodes are usually only accessible to root or the `video` group:
@@ -94,6 +106,9 @@ isochronous headers, so `vendor/apple-firewire` carries them from Apple's 10.13 
 `powerpc-apple-darwin8` cross toolchain
 (`ghcr.io/variantxyz/gcc-powerpc-apple-darwin8:build-gcc-14.2-MacOSXSDK10.4u`, with clang, nasm and
 pkg-config added), as the release workflow does.
+
+`scripts/build-all.sh x86-win98` builds the Windows 98 program with `i686-w64-mingw32-gcc-posix`
+(Debian/Ubuntu `gcc-mingw-w64-i686-posix`); set `WIN_CC_x86_win98` to use another msvcrt compiler.
 
 Zig links the Universal CRT, which a stock Windows 7 lacks. For Windows 7 builds, point
 `WIN_CC_x86_64`, `WIN_CC_x86` (and optionally `WIN_CC_aarch64`) at an msvcrt MinGW-w64 compiler such

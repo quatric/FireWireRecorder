@@ -886,7 +886,9 @@ int app_audio_render_float(app_t *a, float *left, float *right, int frames)
 
 FILE *app_fopen(const char *path, const char *mode)
 {
-#ifdef _WIN32
+#if defined(WIN9X)
+    return fopen(path, mode); /* Windows 9x has no wide file calls: paths stay in the ANSI code page */
+#elif defined(_WIN32)
     wchar_t wp[1024], wm[8];
     if (!MultiByteToWideChar(CP_UTF8, 0, path, -1, wp, 1024) || !MultiByteToWideChar(CP_UTF8, 0, mode, -1, wm, 8))
         return NULL;
@@ -898,7 +900,9 @@ FILE *app_fopen(const char *path, const char *mode)
 
 static int make_dir(const char *path)
 {
-#ifdef _WIN32
+#if defined(WIN9X)
+    return CreateDirectoryA(path, NULL) || GetLastError() == ERROR_ALREADY_EXISTS ? 0 : -1;
+#elif defined(_WIN32)
     wchar_t wp[1024];
     if (!MultiByteToWideChar(CP_UTF8, 0, path, -1, wp, 1024))
         return -1;
@@ -912,7 +916,9 @@ void app_timestamped_path(const char *folder, const char *ext, char *out, int le
 {
     time_t t = time(NULL);
     struct tm tm;
-#ifdef _WIN32
+#if defined(WIN9X)
+    tm = *localtime(&t); /* msvcrt.dll before XP has no localtime_s */
+#elif defined(_WIN32)
     localtime_s(&tm, &t);
 #else
     localtime_r(&t, &tm);
@@ -936,7 +942,18 @@ void app_timestamped_path(const char *folder, const char *ext, char *out, int le
 
 void app_default_folder(char *out, int len)
 {
-#ifdef _WIN32
+#if defined(WIN9X)
+    LPITEMIDLIST id = NULL;
+    out[0] = 0;
+    if (SUCCEEDED(SHGetSpecialFolderLocation(NULL, CSIDL_PERSONAL, &id)) && id) {
+        char p[MAX_PATH];
+        if (SHGetPathFromIDListA(id, p))
+            snprintf(out, (size_t)len, "%s", p);
+        CoTaskMemFree(id);
+    }
+    if (!out[0])
+        snprintf(out, (size_t)len, "C:\\");
+#elif defined(_WIN32)
     static const GUID videos = { 0x18989b1d, 0x99b5, 0x455b, { 0x84, 0x1c, 0xab, 0x7c, 0x74, 0xe4, 0xdd, 0xfc } };
     PWSTR w = NULL;
     out[0] = 0;
@@ -989,8 +1006,17 @@ static void settings_path(char *out, size_t len)
 #ifdef _WIN32
     const char *base = getenv("APPDATA");
     char dir[1024];
+#ifdef WIN9X /* no %APPDATA% before Windows ME: the settings sit next to the program */
+    char *slash;
+    GetModuleFileNameA(NULL, dir, sizeof(dir));
+    slash = strrchr(dir, '\\');
+    if (slash)
+        *slash = 0;
+    (void)base;
+#else
     snprintf(dir, sizeof(dir), "%s\\" APP_NAME, base ? base : ".");
     make_dir(dir);
+#endif
     snprintf(out, len, "%s\\settings.ini", dir);
 #else
     const char *xdg = getenv("XDG_CONFIG_HOME"), *home = getenv("HOME");
@@ -1260,7 +1286,15 @@ double app_record_seconds(app_t *a)
 
 static uint64_t file_size(const char *path)
 {
-#ifdef _WIN32
+#if defined(WIN9X)
+    HANDLE h = CreateFileA(path, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL);
+    DWORD hi = 0, lo;
+    if (h == INVALID_HANDLE_VALUE)
+        return 0;
+    lo = GetFileSize(h, &hi);
+    CloseHandle(h);
+    return lo == INVALID_FILE_SIZE ? 0 : ((uint64_t)hi << 32) | lo;
+#elif defined(_WIN32)
     wchar_t wp[1024];
     struct _stat64 st;
     if (!MultiByteToWideChar(CP_UTF8, 0, path, -1, wp, 1024) || _wstat64(wp, &st))
