@@ -253,6 +253,7 @@ static const fwdv_cmd_t tape_cmds[TAPE_BUTTONS] = { FWDV_REWIND, FWDV_PLAY, FWDV
     NSTextField *_timecode, *_tapeState;
     NSPopUpButton *_format;
     NSComboBox *_stopAfter;
+    NSSlider *_volume;
     NSButton *_autoStop, *_previewCheck, *_monitor, *_record, *_folderButton;
     NSTextField *_time, *_status;
     MeterView *_meters;
@@ -369,7 +370,7 @@ static void rec_done(void *user, int ok, const char *path);
     NSArray *row2 = [NSArray arrayWithObjects:[self label:@"Format"], _format, [NSNumber numberWithFloat:8], _autoStop,
                                               [NSNumber numberWithFloat:8], _previewCheck, [NSNumber numberWithFloat:8],
                                               [self label:@"Save to"], _folderButton, nil];
-    NSArray *row3 = [NSArray arrayWithObjects:_record, _time, _meters, _monitor, [self label:@"Stop after"], _stopAfter, nil];
+    NSArray *row3 = [NSArray arrayWithObjects:_record, _time, _meters, _monitor, _volume, [self label:@"Stop after"], _stopAfter, nil];
     unsigned i;
     for (i = 0; i < [row2 count]; i++) {
         id v = [row2 objectAtIndex:i];
@@ -547,6 +548,12 @@ static void rec_done(void *user, int ok, const char *path);
     _time = make_label(@"00:00:00");
     [_time setFont:[NSFont userFixedPitchFontOfSize:14]];
     _meters = [[[MeterView alloc] initWithFrame:NSMakeRect(0, 0, 90, 15)] autorelease];
+    _volume = [[[NSSlider alloc] initWithFrame:NSMakeRect(0, 0, 80, 18)] autorelease];
+    [_volume setMinValue:0];
+    [_volume setMaxValue:100];
+    [_volume setIntValue:app_volume(g_app)];
+    [_volume setTarget:self];
+    [_volume setAction:@selector(volumeChanged:)];
     _monitor = make_button(@"Play audio", self, @selector(monitorChanged:), YES);
     [_monitor setState:[ud boolForKey:@"monitor"] ? NSOnState : NSOffState];
     _status = make_label(@"");
@@ -555,7 +562,7 @@ static void rec_done(void *user, int ok, const char *path);
     [_status setAutoresizingMask:NSViewWidthSizable];
 
     NSArray *all = [NSArray arrayWithObjects:_timecode, _tapeState, _format, _autoStop, _previewCheck, _folderButton,
-                                             _record, _time, _meters, _monitor, _stopAfter, _status, nil];
+                                             _record, _time, _meters, _monitor, _volume, _stopAfter, _status, nil];
     unsigned k;
     for (k = 0; k < [all count]; k++)
         [_bar addSubview:[all objectAtIndex:k]];
@@ -687,6 +694,11 @@ static void rec_done(void *user, int ok, const char *path);
 {
     [_previewCheck setState:[_previewCheck state] == NSOnState ? NSOffState : NSOnState];
     [self previewChanged:sender];
+}
+
+- (void)volumeChanged:(id)sender
+{
+    app_set_volume(g_app, [sender intValue]);
 }
 
 - (void)monitorChanged:(id)sender

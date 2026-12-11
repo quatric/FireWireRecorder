@@ -66,6 +66,8 @@ double app_aspect(app_t *a);
 
 /* ---- sound: peak levels since the last call in dBFS (-60..0), monitoring ---- */
 void app_peaks(app_t *a, double db[2]);
+void app_set_volume(app_t *a, int pct); /* monitor volume 0..100, saved; the recording is unaffected */
+int app_volume(app_t *a);
 void app_set_monitor(app_t *a, int on);
 /* Fills frames of 48 kHz stereo for the speakers (macOS calls this from its
  * own audio output; Windows and the old Macs play it themselves). 0 if silent. */

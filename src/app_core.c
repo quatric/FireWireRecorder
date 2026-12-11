@@ -127,6 +127,7 @@ struct app {
     monitor_ring_t ring;
     volatile int peak[2];
     volatile int monitor;
+    volatile int volume; /* monitor level, 0..100 */
 #if !defined(__APPLE__) || defined(LEGACY_MAC)
     sa_output_t *out;
 #endif
@@ -678,6 +679,7 @@ app_t *app_start(void)
     pthread_mutex_init(&a->data_lock, NULL);
     pthread_mutex_init(&a->frame_lock, NULL);
     a->monitor = 1;
+    a->volume = app_setting_int("volume", 100);
     a->preview = 1;
     a->ring.frames = a->ring_frames;
     a->ring.size = RING_FRAMES;
@@ -869,11 +871,19 @@ void app_peaks(app_t *a, double db[2])
 
 void app_set_monitor(app_t *a, int on) { __atomic_store_n(&a->monitor, on != 0, __ATOMIC_RELAXED); }
 
+void app_set_volume(app_t *a, int pct)
+{
+    a->volume = pct < 0 ? 0 : pct > 100 ? 100 : pct;
+    app_set_setting_int("volume", a->volume);
+}
+
+int app_volume(app_t *a) { return a->volume; }
+
 /* 150 ms behind the decoder (see monitor_ring.h) */
 static int render(app_t *a, int16_t *out, float *L, float *R, int frames)
 {
     return monitor_ring_read(&a->ring, AUDIO_RATE * 150 / 1000, out, L, R, frames,
-                             __atomic_load_n(&a->monitor, __ATOMIC_RELAXED) ? 1.0f : 0.0f);
+                             __atomic_load_n(&a->monitor, __ATOMIC_RELAXED) ? a->volume / 100.0f : 0.0f);
 }
 
 int app_audio_render(app_t *a, int16_t *out, int frames) { return render(a, out, NULL, NULL, frames); }

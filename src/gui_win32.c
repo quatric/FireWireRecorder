@@ -16,6 +16,7 @@
 #define _UNICODE
 #endif
 #include <windows.h>
+#include <commctrl.h>
 #include <tchar.h>
 #include <shellapi.h>
 #include <shlobj.h>
@@ -34,7 +35,7 @@ static const fwdv_cmd_t tape_cmds[TAPE_BUTTONS] = { FWDV_REWIND, FWDV_PLAY, FWDV
 
 enum {
     ID_TAPE = 100, /* ID_TAPE + TAPE_* */
-    ID_TIMECODE = 110, ID_TAPESTATE, ID_FORMAT, ID_AUTOSTOP, ID_PREVIEW, ID_FOLDER, ID_RECORD, ID_MONITOR, ID_TIME,
+    ID_TIMECODE = 110, ID_TAPESTATE, ID_FORMAT, ID_AUTOSTOP, ID_PREVIEW, ID_FOLDER, ID_RECORD, ID_MONITOR, ID_VOLUME, ID_TIME,
     ID_STATUS, ID_METER_L, ID_METER_R, ID_LBL_FORMAT, ID_LBL_SAVE, ID_LBL_L, ID_LBL_R, ID_LBL_STOP, ID_STOPAFTER,
     IDM_RECORD = 200, IDM_SNAPSHOT, IDM_CHOOSE_FOLDER, IDM_OPEN_FOLDER, IDM_EXIT, IDM_FULLSCREEN, IDM_ESCAPE,
     IDM_PREVIEW, IDM_RCLICK_SNAP,
@@ -53,7 +54,7 @@ static struct {
     HINSTANCE inst;
     HWND wnd, preview;
     HWND tape[TAPE_BUTTONS], timecode, tape_state, format, autostop, previewchk;
-    HWND folder_btn, record, monitor, time, status, meter[2];
+    HWND folder_btn, record, monitor, volume, time, status, meter[2];
     HWND labels[NLABELS];
     HWND stopafter;
     HFONT font, time_font, badge_font, msg_font;
@@ -289,7 +290,9 @@ static void layout(void)
     MoveWindow(G.meter[1], x + S(14), y3 + S(18), S(100), S(8), TRUE);
     x += S(14 + 100 + 16);
     MoveWindow(G.monitor, x, y3 + S(4), S(100), lh, TRUE);
-    x += S(100 + 12);
+    x += S(100 + 4);
+    MoveWindow(G.volume, x, y3 + S(2), S(90), S(24), TRUE);
+    x += S(90 + 12);
     MoveWindow(G.labels[4], x, y3 + S(6), S(62), lh, TRUE);
     x += S(62 + 4);
     MoveWindow(G.stopafter, x, y3 + S(2), S(116), S(200), TRUE);
@@ -343,6 +346,9 @@ static void build_controls(void)
     G.labels[3] = make(TEXT("STATIC"), TEXT("R"), 0, ID_LBL_R);
     G.meter[1] = make(TEXT("STATIC"), TEXT(""), SS_OWNERDRAW, ID_METER_R);
     G.monitor = make(TEXT("BUTTON"), TEXT("Play audio"), BS_AUTOCHECKBOX | WS_TABSTOP, ID_MONITOR);
+    G.volume = make(TRACKBAR_CLASS, TEXT(""), TBS_NOTICKS | WS_TABSTOP, ID_VOLUME);
+    SendMessage(G.volume, TBM_SETRANGE, TRUE, MAKELPARAM(0, 100));
+    SendMessage(G.volume, TBM_SETPAGESIZE, 0, 10);
     G.labels[4] = make(TEXT("STATIC"), TEXT("Stop after"), 0, ID_LBL_STOP);
     G.stopafter = make(TEXT("COMBOBOX"), TEXT(""), CBS_DROPDOWN | CBS_AUTOHSCROLL | WS_TABSTOP, ID_STOPAFTER);
     for (int i = 0; i < APP_STOP_AFTERS; i++) {
@@ -558,7 +564,7 @@ static void toggle_fullscreen(void)
 {
     DWORD style = (DWORD)GetWindowLong(G.wnd, GWL_STYLE);
     HWND bar[] = { G.tape[0], G.tape[1], G.tape[2], G.tape[3], G.tape[4], G.timecode, G.tape_state, G.format,
-                   G.autostop, G.previewchk, G.folder_btn, G.record, G.monitor, G.time, G.status, G.meter[0],
+                   G.autostop, G.previewchk, G.folder_btn, G.record, G.monitor, G.volume, G.time, G.status, G.meter[0],
                    G.meter[1], G.labels[0], G.labels[1], G.labels[2], G.labels[3], G.labels[4], G.stopafter };
     G.fullscreen = !G.fullscreen;
     for (size_t i = 0; i < sizeof(bar) / sizeof(bar[0]); i++)
@@ -722,6 +728,10 @@ static LRESULT CALLBACK wnd_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
             tick_ui();
         }
         return 0;
+    case WM_HSCROLL:
+        if ((HWND)lp == G.volume)
+            app_set_volume(G.app, (int)SendMessage(G.volume, TBM_GETPOS, 0, 0));
+        return 0;
     case WM_COMMAND:
         switch (LOWORD(wp)) {
         case ID_FORMAT:
@@ -877,6 +887,7 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
     wc.lpszClassName = TEXT("FireWirePreview");
     RegisterClassEx(&wc);
 
+    InitCommonControls(); /* the volume trackbar */
     wc.lpfnWndProc = wnd_proc;
     wc.style = 0;
     wc.hbrBackground = G.bar_brush;
@@ -922,6 +933,7 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
         stop_after_set(mins, 1);
     }
     app_set_monitor(G.app, monitor);
+    SendMessage(G.volume, TBM_SETPOS, TRUE, app_volume(G.app));
     app_set_auto_stop(G.app, autostop);
     set_preview(preview);
     update_folder_button();
