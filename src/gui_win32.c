@@ -688,6 +688,80 @@ static int stop_after_typed(void)
     return app_parse_stop_after(u);
 }
 
+/* ---- a small modal box asking for a number (the custom bitrate) ---- */
+
+static struct { HWND wnd, edit; int done, ok; wchar_t text[32]; } ask;
+
+static LRESULT CALLBACK ask_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
+{
+    if (msg == WM_COMMAND && (LOWORD(wp) == IDOK || LOWORD(wp) == IDCANCEL)) {
+        ask.ok = LOWORD(wp) == IDOK;
+        if (ask.ok)
+            GetWindowTextW(ask.edit, ask.text, 32);
+        ask.done = 1;
+        return 0;
+    }
+    if (msg == WM_CLOSE) {
+        ask.done = 1;
+        return 0;
+    }
+    return DefWindowProcW(h, msg, wp, lp);
+}
+
+/* Asks for a number between lo and hi (in `*v`, which holds the suggestion); 0 if cancelled. */
+static int ask_number(HWND parent, const wchar_t *title, const wchar_t *prompt, double *v, double lo, double hi)
+{
+    static int registered;
+    HINSTANCE inst = GetModuleHandleW(NULL);
+    if (!registered) {
+        WNDCLASSEXW wc = { sizeof(wc) };
+        wc.lpfnWndProc = ask_proc;
+        wc.hInstance = inst;
+        wc.hCursor = LoadCursor(NULL, IDC_ARROW);
+        wc.hbrBackground = (HBRUSH)(COLOR_BTNFACE + 1);
+        wc.lpszClassName = L"NumberPrompt";
+        RegisterClassExW(&wc);
+        registered = 1;
+    }
+    RECT pr;
+    GetWindowRect(parent, &pr);
+    int w = S(320), h = S(150);
+    ask.wnd = CreateWindowExW(WS_EX_DLGMODALFRAME, L"NumberPrompt", title, WS_POPUP | WS_CAPTION | WS_SYSMENU,
+                              pr.left + ((pr.right - pr.left) - w) / 2, pr.top + ((pr.bottom - pr.top) - h) / 2, w, h,
+                              parent, NULL, inst, NULL);
+    wchar_t cur[32];
+    swprintf(cur, 32, L"%g", *v);
+    HWND kid[4];
+    kid[0] = CreateWindowExW(0, L"STATIC", prompt, WS_CHILD | WS_VISIBLE, S(12), S(10), S(280), S(20), ask.wnd, NULL, inst, NULL);
+    ask.edit = kid[1] = CreateWindowExW(WS_EX_CLIENTEDGE, L"EDIT", cur, WS_CHILD | WS_VISIBLE | WS_TABSTOP | ES_AUTOHSCROLL,
+                                        S(12), S(34), S(280), S(24), ask.wnd, NULL, inst, NULL);
+    kid[2] = CreateWindowExW(0, L"BUTTON", L"OK", WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_DEFPUSHBUTTON, S(130), S(70), S(78),
+                             S(26), ask.wnd, (HMENU)(INT_PTR)IDOK, inst, NULL);
+    kid[3] = CreateWindowExW(0, L"BUTTON", L"Cancel", WS_CHILD | WS_VISIBLE | WS_TABSTOP, S(214), S(70), S(78), S(26),
+                             ask.wnd, (HMENU)(INT_PTR)IDCANCEL, inst, NULL);
+    for (int i = 0; i < 4; i++)
+        SendMessageW(kid[i], WM_SETFONT, (WPARAM)GetStockObject(DEFAULT_GUI_FONT), TRUE);
+    ask.done = ask.ok = 0;
+    EnableWindow(parent, FALSE);
+    ShowWindow(ask.wnd, SW_SHOW);
+    SetFocus(ask.edit);
+    SendMessageW(ask.edit, EM_SETSEL, 0, -1);
+    MSG m;
+    while (!ask.done && GetMessageW(&m, NULL, 0, 0) > 0)
+        if (!IsDialogMessageW(ask.wnd, &m)) {
+            TranslateMessage(&m);
+            DispatchMessageW(&m);
+        }
+    EnableWindow(parent, TRUE);
+    DestroyWindow(ask.wnd);
+    SetForegroundWindow(parent);
+    if (!ask.ok)
+        return 0;
+    double x = wcstod(ask.text, NULL);
+    *v = x < lo ? lo : x > hi ? hi : x;
+    return 1;
+}
+
 static LRESULT CALLBACK wnd_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
 {
     switch (msg) {
@@ -735,8 +809,17 @@ static LRESULT CALLBACK wnd_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
     case WM_COMMAND:
         switch (LOWORD(wp)) {
         case ID_FORMAT:
-            if (HIWORD(wp) == CBN_SELCHANGE)
+            if (HIWORD(wp) == CBN_SELCHANGE) {
+                if (sel(G.format) == APP_FMT_H264_CUSTOM) {
+                    double mbps = app_setting_int("custom_kbps", 5000) / 1000.0;
+                    if (!ask_number(h, L"Custom x264 bitrate", L"Average video bitrate in Mbit/s (0.1 to 100):", &mbps, 0.1, 100)) {
+                        SendMessageW(G.format, CB_SETCURSEL, app_setting_int("format", 0), 0); /* the saved choice */
+                        return 0;
+                    }
+                    app_set_setting_int("custom_kbps", (int)(mbps * 1000 + 0.5));
+                }
                 app_set_setting_int("format", sel(G.format));
+            }
             return 0;
         case ID_AUTOSTOP: {
             int on = checked(G.autostop);
