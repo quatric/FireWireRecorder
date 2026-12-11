@@ -75,11 +75,14 @@ for t in $TARGETS; do
     fi
     ;;
   *linux*)
-    os=linux; ext=; RES=; GUI=
+    os=linux; ext=; RES=
+    GUI="src/gui_x11.c src/updater.c"; GUILIBS="-lpthread -lm -ldl"
     DEV="src/fwdv_linux.c"
     FL=
-    LIBS="-lpthread"
-    GUILIBS=
+    OSSRC="src/audio_alsa.c"
+    LIBS="-lpthread -lm -ldl"
+    # one static musl ffmpeg per CPU serves the glibc and musl builds alike
+    case $t in x86_64-*) ff=x86_64-linux ;; x86-*) ff=x86-linux ;; aarch64-*) ff=aarch64-linux ;; arm-*) ff=arm-linux ;; esac
     ;;
   *) echo "unsupported target $t" >&2; exit 1 ;;
   esac
