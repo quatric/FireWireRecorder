@@ -843,6 +843,21 @@ static const fwdv_cmd_t tape_cmds[TAPE_BUTTONS] = { FWDV_REWIND, FWDV_PLAY, FWDV
 
 - (void)formatChanged:(id)sender
 {
+    if (_formatPopup.indexOfSelectedItem == APP_FMT_H264_CUSTOM) {
+        NSAlert *a = [NSAlert new];
+        a.messageText = @"Custom x264 bitrate";
+        a.informativeText = @"Average video bitrate in Mbit/s (0.1 to 100).";
+        NSTextField *f = [[NSTextField alloc] initWithFrame:NSMakeRect(0, 0, 160, 24)];
+        f.stringValue = [NSString stringWithFormat:@"%g", app_setting_int("custom_kbps", 5000) / 1000.0];
+        a.accessoryView = f;
+        [a addButtonWithTitle:@"OK"];
+        [a addButtonWithTitle:@"Cancel"];
+        a.window.initialFirstResponder = f;
+        if ([a runModal] == NSAlertFirstButtonReturn)
+            app_set_setting_int("custom_kbps", (int)(MIN(MAX(f.doubleValue, 0.1), 100) * 1000 + 0.5));
+        else
+            [_formatPopup selectItemAtIndex:[NSUserDefaults.standardUserDefaults integerForKey:@"format"]];
+    }
     [NSUserDefaults.standardUserDefaults setInteger:_formatPopup.indexOfSelectedItem forKey:@"format"];
 }
 

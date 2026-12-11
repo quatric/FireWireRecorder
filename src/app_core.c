@@ -75,8 +75,8 @@ static void mono_ts(struct timespec *ts)
 #define NO_PICTURE_MS 1500    /* this long without a frame: the tape has stopped */
 #define AUTO_STOP_MS 3000     /* and this long during a recording with "stop at end of tape" */
 
-const char *const app_format_names[APP_FORMATS] = { "Raw DV", "MPEG-2", "x264" };
-const char *const app_format_ext[APP_FORMATS] = { "dv", "mpg", "mp4" };
+const char *const app_format_names[APP_FORMATS] = { "Raw DV", "MPEG-2", "x264", "x264 (custom bitrate)" };
+const char *const app_format_ext[APP_FORMATS] = { "dv", "mpg", "mp4", "mp4" };
 
 struct app {
     pthread_mutex_t lock; /* state, status, signal, tape status */
@@ -1134,12 +1134,22 @@ static decoder_t *start_encoder(int format, int pal, int hdv, int wide, const ch
                                "-f", "dvd", "-y", path, NULL };
         return dec_start_queue(args, 0, NULL, NULL, REC_QUEUE, err, errlen);
     }
+    /* SD video is cheap for x264, so use the medium preset: veryfast at CRF 20 looked blocky. A custom bitrate
+     * is an average with a peak of twice that. */
+    char kbps[16], peak[16];
+    int k = format == APP_FMT_H264_CUSTOM ? app_setting_int("custom_kbps", 5000) : 0;
+    if (k < 100 || k > 100000)
+        k = format == APP_FMT_H264_CUSTOM ? 5000 : 0;
+    snprintf(kbps, sizeof(kbps), "%dk", k);
+    snprintf(peak, sizeof(peak), "%dk", k * 2);
     const char *args[] = { "-hide_banner", "-loglevel", "error", "-nostdin", "-probesize", hdv ? "2000000" : "5000000",
                            "-f", in, "-i", "pipe:0",
                            "-map", "0:v:0", "-map", "0:a:0?", "-vf",
                            hdv ? "yadif=mode=send_frame:parity=auto,scale=trunc(ih*dar/2)*2:ih,setsar=1"
                                : "yadif=mode=send_frame:parity=auto",
-                           "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p",
+                           "-c:v", "libx264", "-preset", "medium", "-pix_fmt", "yuv420p",
+                           k ? "-b:v" : "-crf", k ? kbps : "18", k ? "-maxrate" : "-g", k ? peak : "250",
+                           k ? "-bufsize" : "-bf", k ? peak : "3",
                            "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2",
                            "-movflags", "+faststart", "-f", "mp4", "-y", path, NULL };
     return dec_start_queue(args, 0, NULL, NULL, REC_QUEUE, err, errlen);

@@ -26,7 +26,8 @@ typedef enum {
 } app_state_t;
 
 /* Recording formats, in the order the GUIs list them. */
-enum { APP_FMT_DV = 0, APP_FMT_MPEG2, APP_FMT_H264, APP_FORMATS };
+enum { APP_FMT_DV = 0, APP_FMT_MPEG2, APP_FMT_H264, APP_FMT_H264_CUSTOM, APP_FORMATS };
+/* x264 with a bitrate of your own: the setting "custom_kbps" (average, kbit/s; default 5000) */
 extern const char *const app_format_names[APP_FORMATS];
 extern const char *const app_format_ext[APP_FORMATS];
 
