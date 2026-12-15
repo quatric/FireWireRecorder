@@ -926,8 +926,11 @@ static LRESULT CALLBACK wnd_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
     return DefWindowProc(h, msg, wp, lp);
 }
 
+#include "crashreport.h"
+
 int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
 {
+    crash_report_init();
     (void)prev;
     G.inst = inst;
 #ifndef WIN9X

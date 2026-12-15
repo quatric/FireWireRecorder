@@ -77,8 +77,11 @@ static const char *mode_name(fwdv_mode_t m)
 
 enum { OPT_PLAY = 256, OPT_UNTIL, OPT_STOP, OPT_PAUSE, OPT_REW, OPT_FF, OPT_INFO };
 
+#include "crashreport.h"
+
 int main(int argc, char **argv)
 {
+    crash_report_init();
     static const struct option longopts[] = {
         { "output", required_argument, 0, 'o' }, { "time", required_argument, 0, 't' },
         { "play", no_argument, 0, OPT_PLAY },    { "until-stop", no_argument, 0, OPT_UNTIL },

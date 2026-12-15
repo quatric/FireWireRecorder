@@ -75,6 +75,10 @@ $(BUILD)/sample.dv:
 	ffmpeg -v error -y -f lavfi -i "testsrc2=size=720x480:rate=30000/1001" \
 	    -f lavfi -i "sine=frequency=440:sample_rate=48000" -t 12 -target ntsc-dv -ac 2 $@
 
+$(BUILD)/test_crashreport: tests/test_crashreport.c src/crashreport.h | $(BUILD)
+	$(CC) $(CFLAGS) $< -o $@
+test-crashreport: $(BUILD)/test_crashreport
+	$(BUILD)/test_crashreport
 test: $(BUILD)/test_engine $(BUILD)/test_updater $(BUILD)/sample.dv
 	$(BUILD)/test_updater
 	mkdir -p $(BUILD)/test-out
@@ -89,4 +93,4 @@ install: all
 clean:
 	rm -rf $(BUILD)
 
-.PHONY: all app ffmpeg test install clean
+.PHONY: all app ffmpeg test install clean test-crashreport
