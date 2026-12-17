@@ -21,12 +21,14 @@
 #include <string.h>
 
 /* Sample Grabber (qedit.dll): declared here, as not every SDK still ships qedit.h */
-static const GUID CLSID_SampleGrabber_ = { 0xc1f400a0, 0x3f08, 0x11d3, { 0x9f, 0x0b, 0x00, 0x60, 0x08, 0x03, 0x9e, 0x37 } };
-static const GUID CLSID_NullRenderer_ = { 0xc1f400a4, 0x3f08, 0x11d3, { 0x9f, 0x0b, 0x00, 0x60, 0x08, 0x03, 0x9e, 0x37 } };
-static const GUID IID_ISampleGrabber_ = { 0x6b652fff, 0x11fe, 0x4fce, { 0x92, 0xad, 0x02, 0x66, 0xb5, 0xd7, 0xc7, 0x8f } };
-static const GUID IID_ISampleGrabberCB_ = { 0x0579154a, 0x2b53, 0x4994, { 0xb0, 0xd0, 0xe7, 0x73, 0x14, 0x8e, 0xff, 0x85 } };
+static const GUID CLSID_SampleGrabber_ = {0xc1f400a0, 0x3f08, 0x11d3, {0x9f, 0x0b, 0x00, 0x60, 0x08, 0x03, 0x9e, 0x37}};
+static const GUID CLSID_NullRenderer_ = {0xc1f400a4, 0x3f08, 0x11d3, {0x9f, 0x0b, 0x00, 0x60, 0x08, 0x03, 0x9e, 0x37}};
+static const GUID IID_ISampleGrabber_ = {0x6b652fff, 0x11fe, 0x4fce, {0x92, 0xad, 0x02, 0x66, 0xb5, 0xd7, 0xc7, 0x8f}};
+static const GUID IID_ISampleGrabberCB_ = {
+    0x0579154a, 0x2b53, 0x4994, {0xb0, 0xd0, 0xe7, 0x73, 0x14, 0x8e, 0xff, 0x85}};
 /* 'iavs': interleaved audio and video, as MSDV sends DV */
-static const GUID MEDIATYPE_Interleaved_ = { 0x73766169, 0x0000, 0x0010, { 0x80, 0x00, 0x00, 0xaa, 0x00, 0x38, 0x9b, 0x71 } };
+static const GUID MEDIATYPE_Interleaved_ = {
+    0x73766169, 0x0000, 0x0010, {0x80, 0x00, 0x00, 0xaa, 0x00, 0x38, 0x9b, 0x71}};
 
 typedef struct SG ISG;
 typedef struct SGCB ISGCB;
@@ -95,8 +97,16 @@ static HRESULT STDMETHODCALLTYPE cb_qi(ISGCB *self, REFIID iid, void **out)
     *out = NULL;
     return E_NOINTERFACE;
 }
-static ULONG STDMETHODCALLTYPE cb_addref(ISGCB *self) { (void)self; return 2; }
-static ULONG STDMETHODCALLTYPE cb_release(ISGCB *self) { (void)self; return 1; }
+static ULONG STDMETHODCALLTYPE cb_addref(ISGCB *self)
+{
+    (void)self;
+    return 2;
+}
+static ULONG STDMETHODCALLTYPE cb_release(ISGCB *self)
+{
+    (void)self;
+    return 1;
+}
 static HRESULT STDMETHODCALLTYPE cb_sample(ISGCB *self, double t, IMediaSample *s)
 {
     (void)self, (void)t, (void)s;
@@ -106,11 +116,10 @@ static HRESULT STDMETHODCALLTYPE cb_buffer(ISGCB *self, double t, BYTE *buf, LON
 {
     (void)self, (void)t;
     fwdv_t *d = g_dev;
-    if (d && d->cb && (len == DV_FRAME_525 || len == DV_FRAME_625))
-        d->cb(buf, (size_t)len, d->user);
+    if (d && d->cb && (len == DV_FRAME_525 || len == DV_FRAME_625)) d->cb(buf, (size_t)len, d->user);
     return S_OK;
 }
-static const ISGCBVtbl cb_vtbl = { cb_qi, cb_addref, cb_release, cb_sample, cb_buffer };
+static const ISGCBVtbl cb_vtbl = {cb_qi, cb_addref, cb_release, cb_sample, cb_buffer};
 
 /* ---- graph helpers ---- */
 
@@ -124,10 +133,8 @@ static const ISGCBVtbl cb_vtbl = { cb_qi, cb_addref, cb_release, cb_sample, cb_b
 
 static void free_mt(AM_MEDIA_TYPE *mt)
 {
-    if (mt->cbFormat)
-        CoTaskMemFree(mt->pbFormat);
-    if (mt->pUnk)
-        mt->pUnk->lpVtbl->Release(mt->pUnk);
+    if (mt->cbFormat) CoTaskMemFree(mt->pbFormat);
+    if (mt->pUnk) mt->pUnk->lpVtbl->Release(mt->pUnk);
     CoTaskMemFree(mt);
 }
 
@@ -136,8 +143,7 @@ static IPin *find_pin(IBaseFilter *f, PIN_DIRECTION dir, int want_interleaved)
 {
     IEnumPins *e = NULL;
     IPin *p = NULL, *found = NULL;
-    if (FAILED(IBaseFilter_EnumPins(f, &e)))
-        return NULL;
+    if (FAILED(IBaseFilter_EnumPins(f, &e))) return NULL;
     while (!found && IEnumPins_Next(e, 1, &p, NULL) == S_OK) {
         PIN_DIRECTION d;
         IPin_QueryDirection(p, &d);
@@ -165,8 +171,7 @@ static IPin *find_pin(IBaseFilter *f, PIN_DIRECTION dir, int want_interleaved)
 
 static void close_graph(fwdv_t *d)
 {
-    if (d->control && d->running)
-        IMediaControl_Stop(d->control);
+    if (d->control && d->running) IMediaControl_Stop(d->control);
     d->running = 0;
     RELEASE(d->tc);
     RELEASE(d->device);
@@ -187,7 +192,8 @@ static int do_open(fwdv_t *d)
     IEnumMoniker *em = NULL;
     IMoniker *m = NULL;
     int r = FWDV_ERR_NO_DEVICE;
-    if (FAILED(CoCreateInstance(&CLSID_SystemDeviceEnum, NULL, CLSCTX_INPROC_SERVER, &IID_ICreateDevEnum, (void **)&de)))
+    if (FAILED(
+            CoCreateInstance(&CLSID_SystemDeviceEnum, NULL, CLSCTX_INPROC_SERVER, &IID_ICreateDevEnum, (void **)&de)))
         return FWDV_ERR_IO;
     if (ICreateDevEnum_CreateClassEnumerator(de, &CLSID_VideoInputDeviceCategory, &em, 0) != S_OK) {
         ICreateDevEnum_Release(de);
@@ -216,12 +222,10 @@ static int do_open(fwdv_t *d)
     }
     IEnumMoniker_Release(em);
     ICreateDevEnum_Release(de);
-    if (!d->src)
-        return r;
+    if (!d->src) return r;
     IBaseFilter_QueryInterface(d->src, &IID_IAMExtDevice, (void **)&d->device);
     IBaseFilter_QueryInterface(d->src, &IID_IAMTimecodeReader, (void **)&d->tc);
-    if (fwdv_verbose)
-        fprintf(stderr, "fwdv: %s\n", d->name);
+    if (fwdv_verbose) fprintf(stderr, "fwdv: %s\n", d->name);
     return FWDV_OK;
 }
 
@@ -230,9 +234,12 @@ static int do_start(fwdv_t *d)
     IPin *out = NULL, *gin = NULL, *gout = NULL, *nin = NULL;
     HRESULT hr;
     int r = FWDV_ERR_IO;
-    if (FAILED(CoCreateInstance(&CLSID_FilterGraph, NULL, CLSCTX_INPROC_SERVER, &IID_IGraphBuilder, (void **)&d->graph)) ||
-        FAILED(CoCreateInstance(&CLSID_SampleGrabber_, NULL, CLSCTX_INPROC_SERVER, &IID_IBaseFilter, (void **)&d->grab)) ||
-        FAILED(CoCreateInstance(&CLSID_NullRenderer_, NULL, CLSCTX_INPROC_SERVER, &IID_IBaseFilter, (void **)&d->null)) ||
+    if (FAILED(
+            CoCreateInstance(&CLSID_FilterGraph, NULL, CLSCTX_INPROC_SERVER, &IID_IGraphBuilder, (void **)&d->graph)) ||
+        FAILED(
+            CoCreateInstance(&CLSID_SampleGrabber_, NULL, CLSCTX_INPROC_SERVER, &IID_IBaseFilter, (void **)&d->grab)) ||
+        FAILED(
+            CoCreateInstance(&CLSID_NullRenderer_, NULL, CLSCTX_INPROC_SERVER, &IID_IBaseFilter, (void **)&d->null)) ||
         FAILED(IBaseFilter_QueryInterface(d->grab, &IID_ISampleGrabber_, (void **)&d->sg)))
         goto fail;
     if (FAILED(IGraphBuilder_AddFilter(d->graph, d->src, L"DV")) ||
@@ -252,20 +259,18 @@ static int do_start(fwdv_t *d)
     gout = find_pin(d->grab, PINDIR_OUTPUT, 0);
     nin = find_pin(d->null, PINDIR_INPUT, 0);
     if (!out || !gin || !gout || !nin) {
-        if (fwdv_verbose)
-            fprintf(stderr, "fwdv: no interleaved DV output pin\n");
+        if (fwdv_verbose) fprintf(stderr, "fwdv: no interleaved DV output pin\n");
         goto fail;
     }
-    if (FAILED(hr = IGraphBuilder_Connect(d->graph, out, gin)) || FAILED(hr = IGraphBuilder_Connect(d->graph, gout, nin))) {
-        if (fwdv_verbose)
-            fprintf(stderr, "fwdv: connecting the graph failed: %08lx\n", (unsigned long)hr);
+    if (FAILED(hr = IGraphBuilder_Connect(d->graph, out, gin)) ||
+        FAILED(hr = IGraphBuilder_Connect(d->graph, gout, nin))) {
+        if (fwdv_verbose) fprintf(stderr, "fwdv: connecting the graph failed: %08lx\n", (unsigned long)hr);
         goto fail;
     }
     IGraphBuilder_QueryInterface(d->graph, &IID_IMediaControl, (void **)&d->control);
     IGraphBuilder_QueryInterface(d->graph, &IID_IMediaEventEx, (void **)&d->events);
     if (!d->control || FAILED(hr = IMediaControl_Run(d->control))) {
-        if (fwdv_verbose)
-            fprintf(stderr, "fwdv: starting the graph failed: %08lx\n", (unsigned long)hr);
+        if (fwdv_verbose) fprintf(stderr, "fwdv: starting the graph failed: %08lx\n", (unsigned long)hr);
         r = FWDV_ERR_BUSY; /* most often another program has the camcorder */
         goto fail;
     }
@@ -278,8 +283,7 @@ fail:
     RELEASE(nin);
     if (r) {
         /* keep the source and its transport for the tape commands */
-        if (d->graph && d->src)
-            IGraphBuilder_RemoveFilter(d->graph, d->src);
+        if (d->graph && d->src) IGraphBuilder_RemoveFilter(d->graph, d->src);
         RELEASE(d->events);
         RELEASE(d->control);
         RELEASE(d->sg);
@@ -292,10 +296,8 @@ fail:
 
 static void do_stop(fwdv_t *d)
 {
-    if (!d->graph)
-        return;
-    if (d->control && d->running)
-        IMediaControl_Stop(d->control);
+    if (!d->graph) return;
+    if (d->control && d->running) IMediaControl_Stop(d->control);
     d->running = 0;
     IGraphBuilder_RemoveFilter(d->graph, d->src);
     RELEASE(d->events);
@@ -310,24 +312,40 @@ static int do_transport(fwdv_t *d, fwdv_cmd_t cmd)
 {
     long mode;
     switch (cmd) {
-    case FWDV_PLAY: mode = ED_MODE_PLAY; break;
-    case FWDV_PAUSE: mode = ED_MODE_FREEZE; break;
-    case FWDV_STOP: mode = ED_MODE_STOP; break;
-    case FWDV_REWIND: mode = ED_MODE_REW; break;
-    case FWDV_FFWD: mode = ED_MODE_FF; break;
-    case FWDV_STEP_FWD: mode = ED_MODE_STEP_FWD; break;
-    case FWDV_STEP_BACK: mode = ED_MODE_STEP_REV; break;
-    default: return FWDV_ERR_UNSUPPORTED;
-    }
-    if (!d->transport)
+    case FWDV_PLAY:
+        mode = ED_MODE_PLAY;
+        break;
+    case FWDV_PAUSE:
+        mode = ED_MODE_FREEZE;
+        break;
+    case FWDV_STOP:
+        mode = ED_MODE_STOP;
+        break;
+    case FWDV_REWIND:
+        mode = ED_MODE_REW;
+        break;
+    case FWDV_FFWD:
+        mode = ED_MODE_FF;
+        break;
+    case FWDV_STEP_FWD:
+        mode = ED_MODE_STEP_FWD;
+        break;
+    case FWDV_STEP_BACK:
+        mode = ED_MODE_STEP_REV;
+        break;
+    default:
         return FWDV_ERR_UNSUPPORTED;
+    }
+    if (!d->transport) return FWDV_ERR_UNSUPPORTED;
     HRESULT hr = IAMExtTransport_put_Mode(d->transport, mode);
-    if (fwdv_verbose > 1)
-        fprintf(stderr, "fwdv: put_Mode(%ld) -> %08lx\n", mode, (unsigned long)hr);
+    if (fwdv_verbose > 1) fprintf(stderr, "fwdv: put_Mode(%ld) -> %08lx\n", mode, (unsigned long)hr);
     return SUCCEEDED(hr) ? FWDV_OK : FWDV_ERR_IO;
 }
 
-static int bcd(unsigned v) { return (int)((v >> 4 & 0x0f) * 10 + (v & 0x0f)); }
+static int bcd(unsigned v)
+{
+    return (int)((v >> 4 & 0x0f) * 10 + (v & 0x0f));
+}
 
 static int do_status(fwdv_t *d, fwdv_status_t *st)
 {
@@ -336,13 +354,27 @@ static int do_status(fwdv_t *d, fwdv_status_t *st)
     long mode = 0;
     if (d->transport && SUCCEEDED(IAMExtTransport_get_Mode(d->transport, &mode))) {
         switch (mode) {
-        case ED_MODE_PLAY: st->mode = FWDV_MODE_PLAYING; break;
-        case ED_MODE_FREEZE: st->mode = FWDV_MODE_PAUSED; break;
-        case ED_MODE_STOP: st->mode = FWDV_MODE_STOPPED; break;
-        case ED_MODE_REW: st->mode = FWDV_MODE_REWINDING; break;
-        case ED_MODE_FF: st->mode = FWDV_MODE_FFWD; break;
-        case ED_MODE_RECORD: st->mode = FWDV_MODE_RECORDING; break;
-        default: st->mode = FWDV_MODE_UNKNOWN; break;
+        case ED_MODE_PLAY:
+            st->mode = FWDV_MODE_PLAYING;
+            break;
+        case ED_MODE_FREEZE:
+            st->mode = FWDV_MODE_PAUSED;
+            break;
+        case ED_MODE_STOP:
+            st->mode = FWDV_MODE_STOPPED;
+            break;
+        case ED_MODE_REW:
+            st->mode = FWDV_MODE_REWINDING;
+            break;
+        case ED_MODE_FF:
+            st->mode = FWDV_MODE_FFWD;
+            break;
+        case ED_MODE_RECORD:
+            st->mode = FWDV_MODE_RECORDING;
+            break;
+        default:
+            st->mode = FWDV_MODE_UNKNOWN;
+            break;
         }
     } else if (d->transport) {
         return d->lost ? FWDV_ERR_GONE : FWDV_ERR_IO;
@@ -368,10 +400,8 @@ static int do_alive(fwdv_t *d)
         long code;
         LONG_PTR p1, p2;
         while (IMediaEventEx_GetEvent(d->events, &code, &p1, &p2, 0) == S_OK) {
-            if (code == EC_DEVICE_LOST && p2 == 0)
-                d->lost = 1;
-            if (code == EC_ERRORABORT)
-                d->lost = 1;
+            if (code == EC_DEVICE_LOST && p2 == 0) d->lost = 1;
+            if (code == EC_ERRORABORT) d->lost = 1;
             IMediaEventEx_FreeEventParams(d->events, code, p1, p2);
         }
     }
@@ -386,19 +416,32 @@ static DWORD WINAPI com_thread(LPVOID arg)
         WaitForSingleObject(d->req_event, INFINITE);
         int r = 0;
         switch (d->req) {
-        case REQ_OPEN: r = do_open(d); break;
-        case REQ_START: r = do_start(d); break;
-        case REQ_STOP: do_stop(d); break;
-        case REQ_TRANSPORT: r = do_transport(d, (fwdv_cmd_t)d->arg); break;
-        case REQ_STATUS: r = do_status(d, d->st); break;
-        case REQ_ALIVE: r = do_alive(d); break;
-        case REQ_QUIT: close_graph(d); break;
+        case REQ_OPEN:
+            r = do_open(d);
+            break;
+        case REQ_START:
+            r = do_start(d);
+            break;
+        case REQ_STOP:
+            do_stop(d);
+            break;
+        case REQ_TRANSPORT:
+            r = do_transport(d, (fwdv_cmd_t)d->arg);
+            break;
+        case REQ_STATUS:
+            r = do_status(d, d->st);
+            break;
+        case REQ_ALIVE:
+            r = do_alive(d);
+            break;
+        case REQ_QUIT:
+            close_graph(d);
+            break;
         }
         int quit = d->req == REQ_QUIT;
         d->result = r;
         SetEvent(d->done_event);
-        if (quit)
-            break;
+        if (quit) break;
     }
     CoUninitialize();
     return 0;
@@ -432,16 +475,13 @@ int fwdv_open(fwdv_t **out)
 {
     *out = NULL;
     fwdv_t *d = calloc(1, sizeof(*d));
-    if (!d)
-        return FWDV_ERR_IO;
+    if (!d) return FWDV_ERR_IO;
     InitializeCriticalSection(&d->lock);
     d->req_event = CreateEventA(NULL, FALSE, FALSE, NULL);
     d->done_event = CreateEventA(NULL, FALSE, FALSE, NULL);
     if (!d->req_event || !d->done_event || !(d->thread = CreateThread(NULL, 0, com_thread, d, 0, NULL))) {
-        if (d->req_event)
-            CloseHandle(d->req_event);
-        if (d->done_event)
-            CloseHandle(d->done_event);
+        if (d->req_event) CloseHandle(d->req_event);
+        if (d->done_event) CloseHandle(d->done_event);
         DeleteCriticalSection(&d->lock);
         free(d);
         return FWDV_ERR_IO;
@@ -457,13 +497,15 @@ int fwdv_open(fwdv_t **out)
 
 void fwdv_close(fwdv_t *d)
 {
-    if (!d)
-        return;
+    if (!d) return;
     fwdv_stop(d);
     destroy(d);
 }
 
-const char *fwdv_name(fwdv_t *d) { return d->name; }
+const char *fwdv_name(fwdv_t *d)
+{
+    return d->name;
+}
 
 int fwdv_start(fwdv_t *d, fwdv_frame_cb cb, void *user)
 {
@@ -471,8 +513,7 @@ int fwdv_start(fwdv_t *d, fwdv_frame_cb cb, void *user)
     d->user = user;
     g_dev = d;
     int r = call(d, REQ_START, 0, NULL);
-    if (r)
-        g_dev = NULL;
+    if (r) g_dev = NULL;
     return r;
 }
 
@@ -482,6 +523,15 @@ void fwdv_stop(fwdv_t *d)
     g_dev = NULL;
 }
 
-int fwdv_alive(fwdv_t *d) { return call(d, REQ_ALIVE, 0, NULL); }
-int fwdv_transport(fwdv_t *d, fwdv_cmd_t cmd) { return call(d, REQ_TRANSPORT, (int)cmd, NULL); }
-int fwdv_status(fwdv_t *d, fwdv_status_t *st) { return call(d, REQ_STATUS, 0, st); }
+int fwdv_alive(fwdv_t *d)
+{
+    return call(d, REQ_ALIVE, 0, NULL);
+}
+int fwdv_transport(fwdv_t *d, fwdv_cmd_t cmd)
+{
+    return call(d, REQ_TRANSPORT, (int)cmd, NULL);
+}
+int fwdv_status(fwdv_t *d, fwdv_status_t *st)
+{
+    return call(d, REQ_STATUS, 0, st);
+}

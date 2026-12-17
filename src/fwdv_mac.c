@@ -31,9 +31,10 @@ typedef UInt32 procdata_t;
 typedef DCLCallProcDataType procdata_t;
 #endif
 
-#define NPKT 1600  /* 200 ms of cycles */
-#define PKTSZ 2048 /* isoch header, CIP header and up to 2000 bytes: DV (480) or HDV (several 192-byte source packets) */
-#define GROUP 100  /* a callback every 12.5 ms */
+#define NPKT 1600 /* 200 ms of cycles */
+#define PKTSZ                                                                                                          \
+    2048          /* isoch header, CIP header and up to 2000 bytes: DV (480) or HDV (several 192-byte source packets) */
+#define GROUP 100 /* a callback every 12.5 ms */
 
 struct fwdv {
     io_service_t unit;
@@ -67,11 +68,11 @@ struct fwdv {
     int tx_running, tx_result, tx_pal, tx_started;
     pthread_mutex_t tx_lock;
     pthread_cond_t tx_cv;
-    uint8_t *tx_q;       /* TXQ frames, a ring */
+    uint8_t *tx_q; /* TXQ frames, a ring */
     int tx_head, tx_count, tx_draining;
     uint64_t tx_queued, tx_sent;
     dv_tx_t tx;
-    int tx_cur_slot;     /* the queue slot the packetizer is reading, or -1 */
+    int tx_cur_slot; /* the queue slot the packetizer is reading, or -1 */
     int tx_start_cycle, tx_connected, tx_synced, tx_modify_errors;
     uint64_t tx_switched_groups; /* callbacks seen: 0 means the DMA program is not running */
     UInt16 tx_sizes[NPKT];
@@ -86,11 +87,11 @@ struct fwdv {
 #endif
 };
 
-#define TXQ 24      /* frames waiting to go out: 0.8 s */
-#define TXCHAN 1    /* the isochronous channel the camcorder listens on */
-#define TXDATA 488  /* a data packet: 8 CIP + 480 */
-#define TXEMPTY 8   /* an empty packet: the CIP header alone */
-#define TXEOFF 1024 /* where in its slot a cycle's empty packet is kept */
+#define TXQ     24   /* frames waiting to go out: 0.8 s */
+#define TXCHAN  1    /* the isochronous channel the camcorder listens on */
+#define TXDATA  488  /* a data packet: 8 CIP + 480 */
+#define TXEMPTY 8    /* an empty packet: the CIP header alone */
+#define TXEOFF  1024 /* where in its slot a cycle's empty packet is kept */
 
 static fwdv_t *g_rx; /* the remote port's callbacks have no refcon on 10.3 */
 
@@ -115,8 +116,7 @@ static int avc_raw(fwdv_t *d, const uint8_t *cmd, int n, uint8_t *resp, int *rle
             fprintf(stderr, " %02x", resp[i]);
         fprintf(stderr, "\n");
     }
-    if (e == kIOReturnNoDevice || e == kIOReturnNotAttached || e == kIOReturnOffline)
-        return FWDV_ERR_GONE;
+    if (e == kIOReturnNoDevice || e == kIOReturnNotAttached || e == kIOReturnOffline) return FWDV_ERR_GONE;
     return e ? FWDV_ERR_IO : FWDV_OK;
 }
 
@@ -134,16 +134,12 @@ static void reg_string(io_service_t s, CFStringRef key, char *out, size_t len)
             break;
         }
     }
-    if (!dev)
-        IOObjectRelease(cur);
+    if (!dev) IOObjectRelease(cur);
     CFTypeRef v = IORegistryEntrySearchCFProperty(dev ? dev : s, kIOServicePlane, key, kCFAllocatorDefault,
                                                   kIORegistryIterateRecursively | kIORegistryIterateParents);
-    if (dev)
-        IOObjectRelease(dev);
-    if (v && CFGetTypeID(v) == CFStringGetTypeID())
-        CFStringGetCString(v, out, (CFIndex)len, kCFStringEncodingUTF8);
-    if (v)
-        CFRelease(v);
+    if (dev) IOObjectRelease(dev);
+    if (v && CFGetTypeID(v) == CFStringGetTypeID()) CFStringGetCString(v, out, (CFIndex)len, kCFStringEncodingUTF8);
+    if (v) CFRelease(v);
 }
 
 static UInt64 reg_guid(io_service_t s)
@@ -151,23 +147,19 @@ static UInt64 reg_guid(io_service_t s)
     UInt64 g = 0;
     CFTypeRef v = IORegistryEntrySearchCFProperty(s, kIOServicePlane, CFSTR("GUID"), kCFAllocatorDefault,
                                                   kIORegistryIterateRecursively | kIORegistryIterateParents);
-    if (v && CFGetTypeID(v) == CFNumberGetTypeID())
-        CFNumberGetValue(v, kCFNumberSInt64Type, &g);
-    if (v)
-        CFRelease(v);
+    if (v && CFGetTypeID(v) == CFNumberGetTypeID()) CFNumberGetValue(v, kCFNumberSInt64Type, &g);
+    if (v) CFRelease(v);
     return g;
 }
 
 /* a unit with a tape (type 4) or camera (type 7) subunit, by SUBUNIT INFO */
 static int is_dv_unit(fwdv_t *d)
 {
-    uint8_t cmd[8] = { 0x01, 0xff, 0x31, 0x07, 0xff, 0xff, 0xff, 0xff }, r[16];
+    uint8_t cmd[8] = {0x01, 0xff, 0x31, 0x07, 0xff, 0xff, 0xff, 0xff}, r[16];
     int rl = sizeof(r);
-    if (avc_raw(d, cmd, 8, r, &rl) || rl < 8 || r[0] != 0x0c)
-        return 1; /* cannot tell: try it */
+    if (avc_raw(d, cmd, 8, r, &rl) || rl < 8 || r[0] != 0x0c) return 1; /* cannot tell: try it */
     for (int i = 4; i < 8; i++)
-        if (r[i] != 0xff && ((r[i] >> 3) == 4 || (r[i] >> 3) == 7))
-            return 1;
+        if (r[i] != 0xff && ((r[i] >> 3) == 4 || (r[i] >> 3) == 7)) return 1;
     return 0;
 }
 
@@ -183,8 +175,9 @@ int fwdv_open(fwdv_t **out)
         fwdv_t *d = calloc(1, sizeof(*d));
         IOCFPlugInInterface **pi = NULL;
         SInt32 score;
-        if (!d || IOCreatePlugInInterfaceForService(s, kIOFireWireAVCLibUnitTypeID, kIOCFPlugInInterfaceID, &pi,
-                                                    &score) || !pi) {
+        if (!d ||
+            IOCreatePlugInInterfaceForService(s, kIOFireWireAVCLibUnitTypeID, kIOCFPlugInInterfaceID, &pi, &score) ||
+            !pi) {
             free(d);
             IOObjectRelease(s);
             continue;
@@ -202,8 +195,7 @@ int fwdv_open(fwdv_t **out)
         d->plugin = pi;
         IOReturn e = (*d->avc)->open(d->avc);
         if (e) {
-            if (fwdv_verbose)
-                fprintf(stderr, "fwdv: AV/C open failed: %08x\n", e);
+            if (fwdv_verbose) fprintf(stderr, "fwdv: AV/C open failed: %08x\n", e);
             result = e == kIOReturnExclusiveAccess ? FWDV_ERR_BUSY : FWDV_ERR_IO;
             (*d->avc)->Release(d->avc);
             IODestroyPlugInInterface(d->plugin);
@@ -242,12 +234,14 @@ int fwdv_open(fwdv_t **out)
     return result;
 }
 
-const char *fwdv_name(fwdv_t *d) { return d->name; }
+const char *fwdv_name(fwdv_t *d)
+{
+    return d->name;
+}
 
 void fwdv_close(fwdv_t *d)
 {
-    if (!d)
-        return;
+    if (!d) return;
     fwdv_stop(d);
 #ifndef LEGACY_MAC
     fwdv_send_stop(d, 0);
@@ -266,12 +260,10 @@ int fwdv_alive(fwdv_t *d)
 {
     io_iterator_t it;
     int found = 0;
-    if (IOServiceGetMatchingServices(kIOMasterPortDefault, IOServiceMatching("IOFireWireAVCUnit"), &it))
-        return 0;
+    if (IOServiceGetMatchingServices(kIOMasterPortDefault, IOServiceMatching("IOFireWireAVCUnit"), &it)) return 0;
     io_service_t s;
     while ((s = IOIteratorNext(it))) {
-        if (reg_guid(s) == d->guid)
-            found = 1;
+        if (reg_guid(s) == d->guid) found = 1;
         IOObjectRelease(s);
     }
     IOObjectRelease(it);
@@ -284,34 +276,29 @@ int fwdv_transport(fwdv_t *d, fwdv_cmd_t cmd)
 {
     uint8_t c[8], r[16];
     int n = avc_cmd_bytes(cmd, c), rl = sizeof(r);
-    if (!n)
-        return FWDV_ERR_UNSUPPORTED;
+    if (!n) return FWDV_ERR_UNSUPPORTED;
     int e = avc_raw(d, c, n, r, &rl);
-    if (e)
-        return e;
+    if (e) return e;
     return rl >= 1 && (r[0] == 0x09 || r[0] == 0x0f || r[0] == 0x0c) ? FWDV_OK : FWDV_ERR_UNSUPPORTED;
 }
 
 int fwdv_status(fwdv_t *d, fwdv_status_t *st)
 {
-    static const uint8_t ts[4] = { 0x01, 0x20, 0xd0, 0x7f };
-    static const uint8_t tc[8] = { 0x01, 0x20, 0x51, 0x71, 0xff, 0xff, 0xff, 0xff };
-    static const uint8_t mi[5] = { 0x01, 0x20, 0xda, 0x7f, 0x7f };
+    static const uint8_t ts[4] = {0x01, 0x20, 0xd0, 0x7f};
+    static const uint8_t tc[8] = {0x01, 0x20, 0x51, 0x71, 0xff, 0xff, 0xff, 0xff};
+    static const uint8_t mi[5] = {0x01, 0x20, 0xda, 0x7f, 0x7f};
     uint8_t r[16];
     int rl = sizeof(r), e;
     memset(st, 0, sizeof(*st));
     st->has_tape = -1;
-    if ((e = avc_raw(d, ts, 4, r, &rl)))
-        return e;
+    if ((e = avc_raw(d, ts, 4, r, &rl))) return e;
     avc_parse_transport(r, rl, st);
     if (rl >= 1 && r[0] == 0x08) /* NOT IMPLEMENTED: no tape subunit answering, a camera */
         st->mode = FWDV_MODE_CAMERA;
     rl = sizeof(r);
-    if (!avc_raw(d, mi, 5, r, &rl))
-        avc_parse_medium(r, rl, st);
+    if (!avc_raw(d, mi, 5, r, &rl)) avc_parse_medium(r, rl, st);
     rl = sizeof(r);
-    if (!avc_raw(d, tc, 8, r, &rl))
-        avc_parse_timecode(r, rl, st);
+    if (!avc_raw(d, tc, 8, r, &rl)) avc_parse_timecode(r, rl, st);
     return FWDV_OK;
 }
 
@@ -320,8 +307,7 @@ int fwdv_status(fwdv_t *d, fwdv_status_t *st)
 static void got_group(DCLCommand *cmd)
 {
     fwdv_t *d = g_rx;
-    if (!d)
-        return;
+    if (!d) return;
     long g = (long)((DCLCallProc *)cmd)->procData;
     for (int i = 0; i < GROUP; i++) {
         uint8_t *p = d->bufs + (size_t)(g * GROUP + i) * PKTSZ;
@@ -329,10 +315,8 @@ static void got_group(DCLCommand *cmd)
         UInt32 hdr;
         memcpy(&hdr, p, 4);
         UInt32 len = hdr >> 16;
-        if (len > PKTSZ - 4)
-            len = CFSwapInt32(hdr) >> 16;
-        if (len > PKTSZ - 4)
-            continue;
+        if (len > PKTSZ - 4) len = CFSwapInt32(hdr) >> 16;
+        if (len > PKTSZ - 4) continue;
         dv_assemble(&d->as, p + 4, len);
     }
 }
@@ -344,7 +328,11 @@ static IOReturn rp_supported(IOFireWireLibIsochPortRef p, IOFWSpeed *speed, UInt
     *mask = (UInt64)1 << (63 - (g_rx ? g_rx->channel : 63));
     return kIOReturnSuccess;
 }
-static IOReturn rp_ok(IOFireWireLibIsochPortRef p) { (void)p; return kIOReturnSuccess; }
+static IOReturn rp_ok(IOFireWireLibIsochPortRef p)
+{
+    (void)p;
+    return kIOReturnSuccess;
+}
 static IOReturn rp_alloc(IOFireWireLibIsochPortRef p, IOFWSpeed s, UInt32 c)
 {
     (void)p, (void)s, (void)c;
@@ -355,15 +343,14 @@ static IOReturn rp_alloc(IOFireWireLibIsochPortRef p, IOFWSpeed s, UInt32 c)
 static int find_channel(fwdv_t *d)
 {
     UInt32 q = 0;
-    FWAddress a = { 0, 0xffff, 0xf0000904 }; /* nodeID (filled in for the device), addressHi, addressLo */
+    FWAddress a = {0, 0xffff, 0xf0000904}; /* nodeID (filled in for the device), addressHi, addressLo */
     io_object_t svc = (*d->dev)->GetDevice(d->dev);
     UInt32 gen = 0;
     (*d->dev)->GetBusGeneration(d->dev, &gen);
     IOReturn e = (*d->dev)->ReadQuadlet(d->dev, svc, &a, &q, false, gen);
     if (!e) {
         UInt32 o = CFSwapInt32BigToHost(q);
-        if (fwdv_verbose)
-            fprintf(stderr, "fwdv: oPCR[0] %08x\n", (unsigned)o);
+        if (fwdv_verbose) fprintf(stderr, "fwdv: oPCR[0] %08x\n", (unsigned)o);
         if ((o >> 30 & 1) || (o >> 24 & 0x3f)) /* a broadcast or point-to-point connection is up */
             return (int)(o >> 16 & 0x3f);
     } else if (fwdv_verbose) {
@@ -405,11 +392,10 @@ static void teardown(fwdv_t *d)
 
 static int setup(fwdv_t *d)
 {
-    d->dev = (IOFireWireLibDeviceRef)(*d->avc)->getAncestorInterface(
-        d->avc, "IOFireWireDevice", CFUUIDGetUUIDBytes(kIOFireWireLibTypeID),
-        CFUUIDGetUUIDBytes(kIOFireWireDeviceInterfaceID));
-    if (!d->dev)
-        return FWDV_ERR_IO;
+    d->dev = (IOFireWireLibDeviceRef)(*d->avc)->getAncestorInterface(d->avc, "IOFireWireDevice",
+                                                                     CFUUIDGetUUIDBytes(kIOFireWireLibTypeID),
+                                                                     CFUUIDGetUUIDBytes(kIOFireWireDeviceInterfaceID));
+    if (!d->dev) return FWDV_ERR_IO;
     IOReturn e = (*d->dev)->OpenWithSessionRef(d->dev, (*d->avc)->getSessionRef(d->avc));
     if (e) {
         (*d->dev)->Release(d->dev);
@@ -447,14 +433,14 @@ static int setup(fwdv_t *d)
     d->jump.pJumpDCLLabel = &d->label;
     prev->pNextDCLCommand = (DCLCommand *)&d->jump;
 
-    IOVirtualRange br = { (IOVirtualAddress)d->bufs, NPKT * PKTSZ };
+    IOVirtualRange br = {(IOVirtualAddress)d->bufs, NPKT * PKTSZ};
     d->lport = (*d->dev)->CreateLocalIsochPort(d->dev, false, (DCLCommand *)&d->label, 0, 0, 0, NULL, 0, &br, 1,
                                                CFUUIDGetUUIDBytes(kIOFireWireLocalIsochPortInterfaceID));
-    d->rport = (*d->dev)->CreateRemoteIsochPort(d->dev, true, CFUUIDGetUUIDBytes(kIOFireWireRemoteIsochPortInterfaceID));
+    d->rport =
+        (*d->dev)->CreateRemoteIsochPort(d->dev, true, CFUUIDGetUUIDBytes(kIOFireWireRemoteIsochPortInterfaceID));
     d->chan = (*d->dev)->CreateIsochChannel(d->dev, false, 488, kFWSpeed100MBit,
                                             CFUUIDGetUUIDBytes(kIOFireWireIsochChannelInterfaceID));
-    if (!d->lport || !d->rport || !d->chan)
-        return FWDV_ERR_IO;
+    if (!d->lport || !d->rport || !d->chan) return FWDV_ERR_IO;
     (*d->rport)->SetGetSupportedHandler(d->rport, rp_supported);
     (*d->rport)->SetAllocatePortHandler(d->rport, rp_alloc);
     (*d->rport)->SetReleasePortHandler(d->rport, rp_ok);
@@ -463,12 +449,10 @@ static int setup(fwdv_t *d)
     if ((e = (*d->chan)->SetTalker(d->chan, (IOFireWireLibIsochPortRef)d->rport)) ||
         (e = (*d->chan)->AddListener(d->chan, (IOFireWireLibIsochPortRef)d->lport)) ||
         (e = (*d->chan)->AllocateChannel(d->chan)) || (e = (*d->chan)->Start(d->chan))) {
-        if (fwdv_verbose)
-            fprintf(stderr, "fwdv: isochronous setup failed: %08x\n", e);
+        if (fwdv_verbose) fprintf(stderr, "fwdv: isochronous setup failed: %08x\n", e);
         return FWDV_ERR_IO;
     }
-    if (fwdv_verbose)
-        fprintf(stderr, "fwdv: receiving on channel %d\n", d->channel);
+    if (fwdv_verbose) fprintf(stderr, "fwdv: receiving on channel %d\n", d->channel);
     return FWDV_OK;
 }
 
@@ -493,10 +477,8 @@ static void *rx_thread(void *arg)
 
 int fwdv_start(fwdv_t *d, fwdv_frame_cb cb, void *user)
 {
-    if (d->thread)
-        return FWDV_OK;
-    if (!d->bufs && !(d->bufs = calloc(NPKT, PKTSZ)))
-        return FWDV_ERR_IO;
+    if (d->thread) return FWDV_OK;
+    if (!d->bufs && !(d->bufs = calloc(NPKT, PKTSZ))) return FWDV_ERR_IO;
     memset(&d->as, 0, sizeof(d->as));
     d->as.cb = cb;
     d->as.user = user;
@@ -526,11 +508,9 @@ int fwdv_start(fwdv_t *d, fwdv_frame_cb cb, void *user)
 
 void fwdv_stop(fwdv_t *d)
 {
-    if (!d->thread)
-        return;
+    if (!d->thread) return;
     d->running = 0;
-    if (d->loop)
-        CFRunLoopStop(d->loop);
+    if (d->loop) CFRunLoopStop(d->loop);
     pthread_join(d->thread, NULL);
     d->thread = 0;
     d->loop = NULL;
@@ -553,9 +533,8 @@ static void tx_fill(fwdv_t *d, int i)
     uint8_t *buf = d->bufs + (size_t)i * PKTSZ;
     int n = dv_tx_packet(&d->tx, buf);
     d->tx_sizes[i] = (UInt16)n;
-    if (n != TXDATA)
-        memcpy(buf + TXEOFF, buf, TXEMPTY); /* the empty DCL sends from here */
-    if (d->tx.frame_done) { /* the frame is entirely in packets: its slot is free again */
+    if (n != TXDATA) memcpy(buf + TXEOFF, buf, TXEMPTY); /* the empty DCL sends from here */
+    if (d->tx.frame_done) {                              /* the frame is entirely in packets: its slot is free again */
         d->tx.frame_done = 0;
         d->tx_head = (d->tx_head + 1) % TXQ;
         d->tx_count--;
@@ -567,8 +546,7 @@ static void tx_fill(fwdv_t *d, int i)
 static void tx_group(DCLCommand *cmd)
 {
     fwdv_t *d = g_rx;
-    if (!d)
-        return;
+    if (!d) return;
     long g = (long)((DCLCallProc *)cmd)->procData;
     pthread_mutex_lock(&d->tx_lock);
     if (!d->tx_synced) {
@@ -582,8 +560,7 @@ static void tx_group(DCLCommand *cmd)
             int delta = ((now - believed) % 8000 + 8000) % 8000;
             d->tx.cycle += (uint64_t)delta;
             d->tx.next_pt += (double)delta * 3072.0;
-            if (fwdv_verbose)
-                fprintf(stderr, "fwdv: transmit timeline shifted by %d cycles\n", delta);
+            if (fwdv_verbose) fprintf(stderr, "fwdv: transmit timeline shifted by %d cycles\n", delta);
         }
         d->tx_synced = 1;
     }
@@ -598,8 +575,7 @@ static void tx_group(DCLCommand *cmd)
             int prev = (slot + NPKT - 1) % NPKT;
             DCLLabel *to = want ? &d->tx_labA[slot] : &d->tx_labE[slot];
             IOReturn e = (*d->lport)->ModifyJumpDCL(d->lport, &d->tx_jmpA[prev], to);
-            if (!e)
-                e = (*d->lport)->ModifyJumpDCL(d->lport, &d->tx_jmpE[prev], to);
+            if (!e) e = (*d->lport)->ModifyJumpDCL(d->lport, &d->tx_jmpE[prev], to);
             if (e) {
                 if (!d->tx_modify_errors++ && fwdv_verbose)
                     fprintf(stderr, "fwdv: switching a cycle's packet failed: %08x\n", e);
@@ -614,11 +590,10 @@ static void tx_group(DCLCommand *cmd)
 
 static int tx_setup(fwdv_t *d)
 {
-    d->dev = (IOFireWireLibDeviceRef)(*d->avc)->getAncestorInterface(
-        d->avc, "IOFireWireDevice", CFUUIDGetUUIDBytes(kIOFireWireLibTypeID),
-        CFUUIDGetUUIDBytes(kIOFireWireDeviceInterfaceID));
-    if (!d->dev)
-        return FWDV_ERR_IO;
+    d->dev = (IOFireWireLibDeviceRef)(*d->avc)->getAncestorInterface(d->avc, "IOFireWireDevice",
+                                                                     CFUUIDGetUUIDBytes(kIOFireWireLibTypeID),
+                                                                     CFUUIDGetUUIDBytes(kIOFireWireDeviceInterfaceID));
+    if (!d->dev) return FWDV_ERR_IO;
     IOReturn e = (*d->dev)->OpenWithSessionRef(d->dev, (*d->avc)->getSessionRef(d->avc));
     if (e) {
         (*d->dev)->Release(d->dev);
@@ -638,8 +613,7 @@ static int tx_setup(fwdv_t *d)
     d->tx_modify_errors = 0;
     dv_tx_init(&d->tx, d->tx_pal, (uint32_t)start);
     UInt16 node = 0;
-    if (!(*d->dev)->GetLocalNodeID(d->dev, &node))
-        d->tx.sid = (uint8_t)(node & 0x3f);
+    if (!(*d->dev)->GetLocalNodeID(d->dev, &node)) d->tx.sid = (uint8_t)(node & 0x3f);
     d->tx_cur_slot = -1;
 
     pthread_mutex_lock(&d->tx_lock);
@@ -701,16 +675,17 @@ static int tx_setup(fwdv_t *d)
     d->jump.pJumpDCLLabel = d->tx_sel[0] ? &d->tx_labA[0] : &d->tx_labE[0];
     pthread_mutex_unlock(&d->tx_lock);
 
-    IOVirtualRange br = { (IOVirtualAddress)d->bufs, NPKT * PKTSZ };
+    IOVirtualRange br = {(IOVirtualAddress)d->bufs, NPKT * PKTSZ};
     d->lport = (*d->dev)->CreateLocalIsochPort(d->dev, true, (DCLCommand *)&d->label, 0, 0, 0, NULL, 0, &br, 1,
                                                CFUUIDGetUUIDBytes(kIOFireWireLocalIsochPortInterfaceID));
-    d->rport = (*d->dev)->CreateRemoteIsochPort(d->dev, false, CFUUIDGetUUIDBytes(kIOFireWireRemoteIsochPortInterfaceID));
+    d->rport =
+        (*d->dev)->CreateRemoteIsochPort(d->dev, false, CFUUIDGetUUIDBytes(kIOFireWireRemoteIsochPortInterfaceID));
     d->chan = (*d->dev)->CreateIsochChannel(d->dev, true, 488, kFWSpeed100MBit,
                                             CFUUIDGetUUIDBytes(kIOFireWireIsochChannelInterfaceID));
     if (!d->lport || !d->rport || !d->chan) {
         if (fwdv_verbose)
-            fprintf(stderr, "fwdv: creating the transmit ports failed (%p %p %p)\n", (void *)d->lport,
-                    (void *)d->rport, (void *)d->chan);
+            fprintf(stderr, "fwdv: creating the transmit ports failed (%p %p %p)\n", (void *)d->lport, (void *)d->rport,
+                    (void *)d->chan);
         return FWDV_ERR_IO;
     }
     (*d->rport)->SetGetSupportedHandler(d->rport, rp_supported);
@@ -721,20 +696,17 @@ static int tx_setup(fwdv_t *d)
     if ((e = (*d->chan)->SetTalker(d->chan, (IOFireWireLibIsochPortRef)d->lport)) ||
         (e = (*d->chan)->AddListener(d->chan, (IOFireWireLibIsochPortRef)d->rport)) ||
         (e = (*d->chan)->AllocateChannel(d->chan))) {
-        if (fwdv_verbose)
-            fprintf(stderr, "fwdv: isochronous transmit setup failed: %08x\n", e);
+        if (fwdv_verbose) fprintf(stderr, "fwdv: isochronous transmit setup failed: %08x\n", e);
         return FWDV_ERR_IO;
     }
     /* tell the camcorder's input plug which channel to listen to, then start sending */
     if ((e = (*d->avc)->makeP2PInputConnection(d->avc, 0, TXCHAN))) {
-        if (fwdv_verbose)
-            fprintf(stderr, "fwdv: connecting the input plug failed: %08x\n", e);
+        if (fwdv_verbose) fprintf(stderr, "fwdv: connecting the input plug failed: %08x\n", e);
         return FWDV_ERR_IO;
     }
     d->tx_connected = 1;
     if ((e = (*d->chan)->Start(d->chan))) {
-        if (fwdv_verbose)
-            fprintf(stderr, "fwdv: starting the transmit failed: %08x\n", e);
+        if (fwdv_verbose) fprintf(stderr, "fwdv: starting the transmit failed: %08x\n", e);
         return FWDV_ERR_IO;
     }
     if (fwdv_verbose)
@@ -761,10 +733,8 @@ static void *tx_thread_main(void *arg)
 
 int fwdv_send_start(fwdv_t *d, int pal)
 {
-    if (d->thread || d->tx_thread)
-        return FWDV_ERR_BUSY; /* receiving: fwdv_stop first */
-    if (!d->tx_q && !(d->tx_q = calloc(TXQ, DV_FRAME_625)))
-        return FWDV_ERR_IO;
+    if (d->thread || d->tx_thread) return FWDV_ERR_BUSY; /* receiving: fwdv_stop first */
+    if (!d->tx_q && !(d->tx_q = calloc(TXQ, DV_FRAME_625))) return FWDV_ERR_IO;
     if (!d->bufs && !(d->bufs = calloc(NPKT, PKTSZ))) {
         free(d->tx_q);
         d->tx_q = NULL;
@@ -809,8 +779,7 @@ int fwdv_send_start(fwdv_t *d, int pal)
 
 int fwdv_send_frame(fwdv_t *d, const uint8_t *frame, size_t len, volatile int *abort)
 {
-    if (!d->tx_thread || (len != DV_FRAME_525 && len != DV_FRAME_625))
-        return FWDV_ERR_UNSUPPORTED;
+    if (!d->tx_thread || (len != DV_FRAME_525 && len != DV_FRAME_625)) return FWDV_ERR_UNSUPPORTED;
     if ((len == DV_FRAME_625) != d->tx_pal)
         return FWDV_ERR_UNSUPPORTED; /* the stream's standard cannot change in the middle */
     pthread_mutex_lock(&d->tx_lock);
@@ -818,7 +787,7 @@ int fwdv_send_frame(fwdv_t *d, const uint8_t *frame, size_t len, volatile int *a
         struct timeval tv;
         gettimeofday(&tv, NULL);
         long ns = tv.tv_usec * 1000 + 100 * 1000000;
-        struct timespec ts = { tv.tv_sec + ns / 1000000000, ns % 1000000000 };
+        struct timespec ts = {tv.tv_sec + ns / 1000000000, ns % 1000000000};
         pthread_cond_timedwait(&d->tx_cv, &d->tx_lock, &ts);
     }
     int ok = d->tx_count < TXQ && d->tx_running;
@@ -833,22 +802,19 @@ int fwdv_send_frame(fwdv_t *d, const uint8_t *frame, size_t len, volatile int *a
 
 void fwdv_send_stop(fwdv_t *d, int drain)
 {
-    if (!d->tx_thread)
-        return;
+    if (!d->tx_thread) return;
     if (drain) { /* let the queue play out (and the ring: about 0.2 s more) */
         for (int i = 0; i < 300; i++) {
             pthread_mutex_lock(&d->tx_lock);
             int left = d->tx_count;
             pthread_mutex_unlock(&d->tx_lock);
-            if (!left)
-                break;
+            if (!left) break;
             usleep(100000);
         }
         usleep(400000);
     }
     d->tx_running = 0;
-    if (d->loop)
-        CFRunLoopStop(d->loop);
+    if (d->loop) CFRunLoopStop(d->loop);
     pthread_join(d->tx_thread, NULL);
     if (fwdv_verbose)
         fprintf(stderr, "fwdv: sent %llu of %llu frames; %llu transmit callbacks, %d packet switches failed\n",

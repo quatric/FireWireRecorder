@@ -36,8 +36,7 @@ static void mono_ts(struct timespec *ts)
 {
 #ifdef __APPLE__
     static mach_timebase_info_data_t tb;
-    if (!tb.denom)
-        mach_timebase_info(&tb);
+    if (!tb.denom) mach_timebase_info(&tb);
     uint64_t t = mach_absolute_time();
     uint64_t ns = t / tb.denom * tb.numer + t % tb.denom * tb.numer / tb.denom;
     ts->tv_sec = (time_t)(ns / 1000000000u);
@@ -45,8 +44,7 @@ static void mono_ts(struct timespec *ts)
 #elif defined(_WIN32)
     static LARGE_INTEGER f;
     LARGE_INTEGER c;
-    if (!f.QuadPart)
-        QueryPerformanceFrequency(&f);
+    if (!f.QuadPart) QueryPerformanceFrequency(&f);
     QueryPerformanceCounter(&c);
     ts->tv_sec = (time_t)(c.QuadPart / f.QuadPart);
     ts->tv_nsec = (long)(c.QuadPart % f.QuadPart * 1000000000 / f.QuadPart);
@@ -55,13 +53,13 @@ static void mono_ts(struct timespec *ts)
 #endif
 }
 
-#define RING_FRAMES 32768     /* power of two, ~680 ms at 48 kHz */
+#define RING_FRAMES 32768 /* power of two, ~680 ms at 48 kHz */
 /* Decoded preview frames are queued and shown one per frame interval, because
  * ffmpeg hands them over in bursts. */
 #define FRAME_QUEUE 8
-#define QUEUE_KEEP 5  /* more queued than this: the preview has fallen behind, skip ahead */
+#define QUEUE_KEEP  5 /* more queued than this: the preview has fallen behind, skip ahead */
 #define QUEUE_START 3 /* frames in hand before the preview starts playing */
-#define AUDIO_RATE 48000
+#define AUDIO_RATE  48000
 /* ffmpeg's output in the CPU's own byte order: pixels as 32-bit 0x00RRGGBB, samples as int16 */
 #if defined(__BIG_ENDIAN__) || (defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__)
 #define PIX_FMT "0rgb"
@@ -70,13 +68,13 @@ static void mono_ts(struct timespec *ts)
 #define PIX_FMT "bgr0"
 #define PCM_FMT "s16le"
 #endif
-#define REC_QUEUE (256u << 20) /* DV is 3.6 MB/s: over a minute for a slow disk or encoder */
-#define RETRY_MS 2000
-#define NO_PICTURE_MS 1500    /* this long without a frame: the tape has stopped */
-#define AUTO_STOP_MS 3000     /* and this long during a recording with "stop at end of tape" */
+#define REC_QUEUE     (256u << 20) /* DV is 3.6 MB/s: over a minute for a slow disk or encoder */
+#define RETRY_MS      2000
+#define NO_PICTURE_MS 1500 /* this long without a frame: the tape has stopped */
+#define AUTO_STOP_MS  3000 /* and this long during a recording with "stop at end of tape" */
 
-const char *const app_format_names[APP_FORMATS] = { "Raw DV", "MPEG-2", "x264", "x264 (custom bitrate)" };
-const char *const app_format_ext[APP_FORMATS] = { "dv", "mpg", "mp4", "mp4" };
+const char *const app_format_names[APP_FORMATS] = {"Raw DV", "MPEG-2", "x264", "x264 (custom bitrate)"};
+const char *const app_format_ext[APP_FORMATS] = {"dv", "mpg", "mp4", "mp4"};
 
 struct app {
     pthread_mutex_t lock; /* state, status, signal, tape status */
@@ -95,11 +93,11 @@ struct app {
     decoder_t *vdec, *adec;
     volatile int stop_after; /* minutes, 0 = no limit */
     volatile int preview;
-    int dec_pal;               /* the format the decoders were started for: pal + 2 * hdv */
+    int dec_pal; /* the format the decoders were started for: pal + 2 * hdv */
     int64_t last_frame_ms;
-    volatile int pal, wide;    /* of the latest frame */
-    volatile int hdv;          /* the stream is HDV (MPEG-2 transport stream), not DV */
-    dv_recdate_t rec_date;     /* the date and time the latest frame was shot (under data_lock) */
+    volatile int pal, wide; /* of the latest frame */
+    volatile int hdv;       /* the stream is HDV (MPEG-2 transport stream), not DV */
+    dv_recdate_t rec_date;  /* the date and time the latest frame was shot (under data_lock) */
     int rec_date_ok;
     volatile int hdv_w, hdv_h; /* its picture size, from the sequence header */
     uint8_t hdv_tail[8];       /* last bytes of the previous chunk (a start code can straddle chunks) */
@@ -107,9 +105,9 @@ struct app {
     int64_t rec_start_ms;
     /* recording */
     int rec_format;
-    sink_t *rec;               /* raw DV */
+    sink_t *rec; /* raw DV */
     FILE *rec_file;
-    decoder_t *enc;            /* MPEG-2 or H.264: ffmpeg writes the file */
+    decoder_t *enc; /* MPEG-2 or H.264: ffmpeg writes the file */
     uint64_t rec_frames;
     int rec_pal;
     char rec_path[1024];
@@ -142,7 +140,10 @@ static int64_t now_us(void)
     return (int64_t)ts.tv_sec * 1000000 + ts.tv_nsec / 1000;
 }
 
-static int64_t now_ms(void) { return now_us() / 1000; }
+static int64_t now_ms(void)
+{
+    return now_us() / 1000;
+}
 
 static void set_state(app_t *a, app_state_t st, const char *fmt, ...) __attribute__((format(printf, 3, 4)));
 static void set_state(app_t *a, app_state_t st, const char *fmt, ...)
@@ -180,11 +181,10 @@ static void nap(app_t *a, int ms)
     struct timeval tv;
     gettimeofday(&tv, NULL);
     long long ns = (long long)tv.tv_usec * 1000 + (long long)ms * 1000000;
-    struct timespec until = { tv.tv_sec + (time_t)(ns / 1000000000), (long)(ns % 1000000000) };
+    struct timespec until = {tv.tv_sec + (time_t)(ns / 1000000000), (long)(ns % 1000000000)};
     pthread_mutex_lock(&a->lock);
     while (!a->quit && !a->retry)
-        if (pthread_cond_timedwait(&a->cv, &a->lock, &until))
-            break;
+        if (pthread_cond_timedwait(&a->cv, &a->lock, &until)) break;
     a->retry = 0;
     pthread_mutex_unlock(&a->lock);
 #endif
@@ -212,13 +212,11 @@ static void advance_frame(app_t *a)
 {
     int64_t now = now_us();
     if (!a->q_playing) {
-        if (a->q_count < QUEUE_START)
-            return;
+        if (a->q_count < QUEUE_START) return;
         a->q_playing = 1;
         a->q_due_us = now;
     }
-    if (!a->q_count || now + 8000 < a->q_due_us)
-        return;
+    if (!a->q_count || now + 8000 < a->q_due_us) return;
     while (a->q_count > QUEUE_KEEP) {
         a->q_head = (a->q_head + 1) % FRAME_QUEUE;
         a->q_count--;
@@ -249,8 +247,7 @@ static void on_audio(const uint8_t *data, size_t len, void *user)
 static void clear_frame(app_t *a)
 {
     pthread_mutex_lock(&a->frame_lock);
-    if (a->rgb)
-        memset(a->rgb, 0, (size_t)a->fw * a->fh * 4);
+    if (a->rgb) memset(a->rgb, 0, (size_t)a->fw * a->fh * 4);
     a->q_head = a->q_count = a->q_playing = 0;
     a->seq++;
     pthread_mutex_unlock(&a->frame_lock);
@@ -310,11 +307,34 @@ static int start_video(app_t *a, int key)
 
     char vf[200];
     snprintf(vf, sizeof(vf), "yadif=mode=send_frame:parity=auto:deint=interlaced,scale=%d:%d,format=" PIX_FMT, w, h);
-    const char *vargs[] = { "-hide_banner", "-loglevel", "error", "-nostdin", "-fflags", "nobuffer",
-                            "-probesize", hdv ? "1000000" : "300000", "-analyzeduration", hdv ? "500000" : "100000",
-                            "-f", hdv ? "mpegts" : "dv", "-i", "pipe:0",
-                            "-map", "0:v:0", "-an", "-sn", "-vf", vf, "-f", "rawvideo", "-pix_fmt", PIX_FMT,
-                            "-flush_packets", "1", "pipe:1", NULL };
+    const char *vargs[] = {"-hide_banner",
+                           "-loglevel",
+                           "error",
+                           "-nostdin",
+                           "-fflags",
+                           "nobuffer",
+                           "-probesize",
+                           hdv ? "1000000" : "300000",
+                           "-analyzeduration",
+                           hdv ? "500000" : "100000",
+                           "-f",
+                           hdv ? "mpegts" : "dv",
+                           "-i",
+                           "pipe:0",
+                           "-map",
+                           "0:v:0",
+                           "-an",
+                           "-sn",
+                           "-vf",
+                           vf,
+                           "-f",
+                           "rawvideo",
+                           "-pix_fmt",
+                           PIX_FMT,
+                           "-flush_packets",
+                           "1",
+                           "pipe:1",
+                           NULL};
     char err[300] = "";
     decoder_t *v = dec_start(vargs, (size_t)w * h * 4, on_video, a, err, sizeof(err));
     if (!v) {
@@ -334,13 +354,35 @@ static void start_decoders(app_t *a, int key)
     set_problem(a, NULL);
     a->dec_pal = key;
     int hdv = key >> 1;
-    if (__atomic_load_n(&a->preview, __ATOMIC_RELAXED) && start_video(a, key))
-        return;
-    const char *aargs[] = { "-hide_banner", "-loglevel", "error", "-nostdin", "-fflags", "nobuffer",
-                            "-probesize", hdv ? "1000000" : "300000", "-analyzeduration", hdv ? "500000" : "100000",
-                            "-f", hdv ? "mpegts" : "dv", "-i", "pipe:0",
-                            "-map", "0:a:0", "-vn", "-sn", "-ac", "2", "-ar", "48000", "-f", PCM_FMT,
-                            "-flush_packets", "1", "pipe:1", NULL };
+    if (__atomic_load_n(&a->preview, __ATOMIC_RELAXED) && start_video(a, key)) return;
+    const char *aargs[] = {"-hide_banner",
+                           "-loglevel",
+                           "error",
+                           "-nostdin",
+                           "-fflags",
+                           "nobuffer",
+                           "-probesize",
+                           hdv ? "1000000" : "300000",
+                           "-analyzeduration",
+                           hdv ? "500000" : "100000",
+                           "-f",
+                           hdv ? "mpegts" : "dv",
+                           "-i",
+                           "pipe:0",
+                           "-map",
+                           "0:a:0",
+                           "-vn",
+                           "-sn",
+                           "-ac",
+                           "2",
+                           "-ar",
+                           "48000",
+                           "-f",
+                           PCM_FMT,
+                           "-flush_packets",
+                           "1",
+                           "pipe:1",
+                           NULL};
     char err[300] = "";
     decoder_t *au = dec_start(aargs, 4 * 480, on_audio, a, err, sizeof(err));
     if (!au) {
@@ -360,8 +402,7 @@ static void start_decoders(app_t *a, int key)
 static int frame_is_wide(const uint8_t *f)
 {
     const uint8_t *vsc = f + 80 * 5 + 48 + 5;
-    if (vsc[0] != 0x61)
-        return 0;
+    if (vsc[0] != 0x61) return 0;
     int apt = f[4] & 0x07, disp = vsc[2] & 0x07;
     return disp == 0x02 || (!apt && disp == 0x07);
 }
@@ -387,10 +428,8 @@ static void on_frame(const uint8_t *frame, size_t len, void *user)
         dec_feed(a->enc, frame, len);
         a->rec_frames++;
     }
-    if (a->vdec)
-        dec_feed(a->vdec, frame, len);
-    if (a->adec)
-        dec_feed(a->adec, frame, len);
+    if (a->vdec) dec_feed(a->vdec, frame, len);
+    if (a->adec) dec_feed(a->adec, frame, len);
     pthread_mutex_unlock(&a->data_lock);
 }
 
@@ -399,8 +438,7 @@ static void on_frame(const uint8_t *frame, size_t len, void *user)
 static void hdv_scan(app_t *a, const uint8_t *p, size_t n)
 {
     uint8_t buf[8 + 188 * 40];
-    if (n > 188 * 40)
-        n = 188 * 40;
+    if (n > 188 * 40) n = 188 * 40;
     memcpy(buf, a->hdv_tail, 8);
     memcpy(buf + 8, p, n);
     for (size_t i = 0; i + 8 <= n + 8; i++) {
@@ -411,7 +449,8 @@ static void hdv_scan(app_t *a, const uint8_t *p, size_t n)
                 __atomic_store_n(&a->hdv_w, w, __ATOMIC_RELAXED);
                 __atomic_store_n(&a->hdv_h, h, __ATOMIC_RELAXED);
                 __atomic_store_n(&a->pal, rate == 3 || rate == 2, __ATOMIC_RELAXED);
-                __atomic_store_n(&a->wide, aspect == 3 || w * 9 >= h * 15, __ATOMIC_RELAXED); /* 16:9 is HDV's only shape */
+                __atomic_store_n(&a->wide, aspect == 3 || w * 9 >= h * 15,
+                                 __ATOMIC_RELAXED); /* 16:9 is HDV's only shape */
             }
         }
     }
@@ -436,10 +475,8 @@ static void on_ts(const uint8_t *ts, size_t len, void *user)
     } else if (a->enc) {
         dec_feed(a->enc, ts, len);
     }
-    if (a->vdec)
-        dec_feed(a->vdec, ts, len);
-    if (a->adec)
-        dec_feed(a->adec, ts, len);
+    if (a->vdec) dec_feed(a->vdec, ts, len);
+    if (a->adec) dec_feed(a->adec, ts, len);
     pthread_mutex_unlock(&a->data_lock);
 }
 
@@ -476,15 +513,24 @@ static void close_device(app_t *a)
 static const char *mode_text(fwdv_mode_t m)
 {
     switch (m) {
-    case FWDV_MODE_STOPPED: return "Tape stopped";
-    case FWDV_MODE_PAUSED: return "Tape paused";
-    case FWDV_MODE_REWINDING: return "Rewinding";
-    case FWDV_MODE_FFWD: return "Fast forwarding";
-    case FWDV_MODE_PLAYING: return "Playing";
-    case FWDV_MODE_REVERSE: return "Playing in reverse";
-    case FWDV_MODE_RECORDING: return "Recording on the camcorder";
-    case FWDV_MODE_CAMERA: return "Camera";
-    default: return "";
+    case FWDV_MODE_STOPPED:
+        return "Tape stopped";
+    case FWDV_MODE_PAUSED:
+        return "Tape paused";
+    case FWDV_MODE_REWINDING:
+        return "Rewinding";
+    case FWDV_MODE_FFWD:
+        return "Fast forwarding";
+    case FWDV_MODE_PLAYING:
+        return "Playing";
+    case FWDV_MODE_REVERSE:
+        return "Playing in reverse";
+    case FWDV_MODE_RECORDING:
+        return "Recording on the camcorder";
+    case FWDV_MODE_CAMERA:
+        return "Camera";
+    default:
+        return "";
     }
 }
 
@@ -563,7 +609,8 @@ static void *worker(void *arg)
                 set_state(a, APP_SEARCHING, "No permission to use /dev/fw* (see README)");
 #endif
             else
-                set_state(a, APP_SEARCHING, "No DV device found. Connect the camcorder with FireWire and switch it to VCR/Play.");
+                set_state(a, APP_SEARCHING,
+                          "No DV device found. Connect the camcorder with FireWire and switch it to VCR/Play.");
             nap(a, RETRY_MS);
             continue;
         }
@@ -592,8 +639,7 @@ static void *worker(void *arg)
         int64_t stopped_since = 0;
         while (!__atomic_load_n(&a->quit, __ATOMIC_RELAXED) && !lost) {
             nap(a, 500);
-            if (__atomic_load_n(&a->quit, __ATOMIC_RELAXED))
-                break;
+            if (__atomic_load_n(&a->quit, __ATOMIC_RELAXED)) break;
             fwdv_status_t st;
             pthread_mutex_lock(&a->dev_lock);
             int sr = fwdv_status(dev, &st);
@@ -604,8 +650,7 @@ static void *worker(void *arg)
                 break;
             }
             pthread_mutex_lock(&a->lock);
-            if (!sr)
-                a->tape = st;
+            if (!sr) a->tape = st;
             a->have_tape_status = !sr;
             pthread_mutex_unlock(&a->lock);
 
@@ -638,7 +683,9 @@ static void *worker(void *arg)
             const char *mode = sr ? "" : mode_text(st.mode);
             if (streaming)
                 set_state(a, APP_STREAMING, "%s%s%s", mode, *mode ? " \xe2\x80\x94 " : "",
-                          hdv ? (pal ? "HDV 1080i 25" : "HDV 1080i 30") : pal ? "DV PAL 720x576" : "DV NTSC 720x480");
+                          hdv   ? (pal ? "HDV 1080i 25" : "HDV 1080i 30")
+                          : pal ? "DV PAL 720x576"
+                                : "DV NTSC 720x480");
             else if (!sr && st.has_tape == 0 && st.mode != FWDV_MODE_CAMERA)
                 set_state(a, APP_NO_SIGNAL, "No tape in the %s", a->name);
             else
@@ -655,8 +702,7 @@ static void *worker(void *arg)
                 stopped_since = 0;
             }
         }
-        if (lost)
-            set_state(a, APP_SEARCHING, "The DV device was disconnected");
+        if (lost) set_state(a, APP_SEARCHING, "The DV device was disconnected");
         close_device(a);
     }
     return NULL;
@@ -665,14 +711,16 @@ static void *worker(void *arg)
 /* ---- public: lifecycle and state ---- */
 
 #if !defined(__APPLE__) || defined(LEGACY_MAC)
-static void output_cb(int16_t *out, int frames, void *user) { app_audio_render(user, out, frames); }
+static void output_cb(int16_t *out, int frames, void *user)
+{
+    app_audio_render(user, out, frames);
+}
 #endif
 
 app_t *app_start(void)
 {
     app_t *a = calloc(1, sizeof(*a));
-    if (!a)
-        return NULL;
+    if (!a) return NULL;
     pthread_mutex_init(&a->lock, NULL);
     pthread_cond_init(&a->cv, NULL);
     pthread_mutex_init(&a->dev_lock, NULL);
@@ -691,8 +739,7 @@ app_t *app_start(void)
     a->period_us = 1001000 / 30;
 #if !defined(__APPLE__) || defined(LEGACY_MAC)
     a->out = sa_output_start(AUDIO_RATE, output_cb, a);
-    if (!a->out)
-        snprintf(a->problem, sizeof(a->problem), "No audio output device for monitoring");
+    if (!a->out) snprintf(a->problem, sizeof(a->problem), "No audio output device for monitoring");
 #endif
     if (pthread_create(&a->worker, NULL, worker, a)) {
 #if !defined(__APPLE__) || defined(LEGACY_MAC)
@@ -716,8 +763,7 @@ static int finish_recording(sink_t *rec, FILE *f, decoder_t *enc);
 
 void app_close(app_t *a)
 {
-    if (!a)
-        return;
+    if (!a) return;
     pthread_mutex_lock(&a->data_lock);
     sink_t *rec = a->rec;
     FILE *f = a->rec_file;
@@ -726,8 +772,7 @@ void app_close(app_t *a)
     a->rec_file = NULL;
     a->enc = NULL;
     pthread_mutex_unlock(&a->data_lock);
-    if (rec || enc)
-        finish_recording(rec, f, enc);
+    if (rec || enc) finish_recording(rec, f, enc);
     pthread_mutex_lock(&a->lock);
     __atomic_store_n(&a->quit, 1, __ATOMIC_RELAXED);
     pthread_cond_broadcast(&a->cv);
@@ -802,8 +847,7 @@ int app_tape_status(app_t *a, fwdv_status_t *st)
 {
     pthread_mutex_lock(&a->lock);
     int ok = a->have_tape_status;
-    if (ok)
-        *st = a->tape;
+    if (ok) *st = a->tape;
     pthread_mutex_unlock(&a->lock);
     return ok ? 0 : -1;
 }
@@ -815,8 +859,7 @@ int app_tape_datetime(app_t *a, char *out, int len)
     int ok = a->rec_date_ok && !__atomic_load_n(&a->hdv, __ATOMIC_RELAXED) && now_ms() - a->last_frame_ms < 1000;
     dv_recdate_t d = a->rec_date;
     pthread_mutex_unlock(&a->data_lock);
-    if (!ok)
-        return 0;
+    if (!ok) return 0;
     if (d.has_time)
         snprintf(out, (size_t)len, "%04d-%02d-%02d %02d:%02d:%02d", d.year, d.month, d.day, d.hour, d.min, d.sec);
     else
@@ -832,7 +875,10 @@ void app_set_preview(app_t *a, int on)
     app_retry(a); /* the worker starts or stops the picture's decoder */
 }
 
-int app_preview(app_t *a) { return __atomic_load_n(&a->preview, __ATOMIC_RELAXED); }
+int app_preview(app_t *a)
+{
+    return __atomic_load_n(&a->preview, __ATOMIC_RELAXED);
+}
 
 void app_frame_size(app_t *a, int *w, int *h)
 {
@@ -855,7 +901,10 @@ int app_get_frame(app_t *a, uint32_t *buf, int w, int h, uint64_t *seq)
     return copied;
 }
 
-double app_aspect(app_t *a) { return __atomic_load_n(&a->wide, __ATOMIC_RELAXED) ? 16.0 / 9 : 4.0 / 3; }
+double app_aspect(app_t *a)
+{
+    return __atomic_load_n(&a->wide, __ATOMIC_RELAXED) ? 16.0 / 9 : 4.0 / 3;
+}
 
 /* ---- sound ---- */
 
@@ -864,12 +913,14 @@ void app_peaks(app_t *a, double db[2])
     for (int c = 0; c < 2; c++) {
         int p = __atomic_exchange_n(&a->peak[c], 0, __ATOMIC_RELAXED);
         db[c] = p > 0 ? 20 * log10(p / 32768.0) : -60;
-        if (db[c] < -60)
-            db[c] = -60;
+        if (db[c] < -60) db[c] = -60;
     }
 }
 
-void app_set_monitor(app_t *a, int on) { __atomic_store_n(&a->monitor, on != 0, __ATOMIC_RELAXED); }
+void app_set_monitor(app_t *a, int on)
+{
+    __atomic_store_n(&a->monitor, on != 0, __ATOMIC_RELAXED);
+}
 
 void app_set_volume(app_t *a, int pct)
 {
@@ -877,7 +928,10 @@ void app_set_volume(app_t *a, int pct)
     app_set_setting_int("volume", a->volume);
 }
 
-int app_volume(app_t *a) { return a->volume; }
+int app_volume(app_t *a)
+{
+    return a->volume;
+}
 
 /* 150 ms behind the decoder (see monitor_ring.h) */
 static int render(app_t *a, int16_t *out, float *L, float *R, int frames)
@@ -886,7 +940,10 @@ static int render(app_t *a, int16_t *out, float *L, float *R, int frames)
                              __atomic_load_n(&a->monitor, __ATOMIC_RELAXED) ? a->volume / 100.0f : 0.0f);
 }
 
-int app_audio_render(app_t *a, int16_t *out, int frames) { return render(a, out, NULL, NULL, frames); }
+int app_audio_render(app_t *a, int16_t *out, int frames)
+{
+    return render(a, out, NULL, NULL, frames);
+}
 int app_audio_render_float(app_t *a, float *left, float *right, int frames)
 {
     return render(a, NULL, left, right, frames);
@@ -914,8 +971,7 @@ static int make_dir(const char *path)
     return CreateDirectoryA(path, NULL) || GetLastError() == ERROR_ALREADY_EXISTS ? 0 : -1;
 #elif defined(_WIN32)
     wchar_t wp[1024];
-    if (!MultiByteToWideChar(CP_UTF8, 0, path, -1, wp, 1024))
-        return -1;
+    if (!MultiByteToWideChar(CP_UTF8, 0, path, -1, wp, 1024)) return -1;
     return CreateDirectoryW(wp, NULL) || GetLastError() == ERROR_ALREADY_EXISTS ? 0 : -1;
 #else
     return mkdir(path, 0755) == 0 || access(path, F_OK) == 0 ? 0 : -1;
@@ -937,16 +993,14 @@ void app_timestamped_path(const char *folder, const char *ext, char *out, int le
     strftime(stamp, sizeof(stamp), "%Y-%m-%d at %H.%M.%S", &tm);
     size_t fl = strlen(folder);
     int sep = fl && folder[fl - 1] != '/' && folder[fl - 1] != '\\';
-    snprintf(out, (size_t)len, "%s%s" APP_NAME " %s.%s", folder, sep ? (DIR_SEP == '/' ? "/" : "\\") : "", stamp,
-             ext);
+    snprintf(out, (size_t)len, "%s%s" APP_NAME " %s.%s", folder, sep ? (DIR_SEP == '/' ? "/" : "\\") : "", stamp, ext);
     /* a second file in the same second (two snapshots, or a quick stop and start) must not overwrite the first */
     for (int n = 2; n < 1000; n++) {
         FILE *f = app_fopen(out, "rb");
-        if (!f)
-            break;
+        if (!f) break;
         fclose(f);
-        snprintf(out, (size_t)len, "%s%s" APP_NAME " %s (%d).%s", folder,
-                 sep ? (DIR_SEP == '/' ? "/" : "\\") : "", stamp, n, ext);
+        snprintf(out, (size_t)len, "%s%s" APP_NAME " %s (%d).%s", folder, sep ? (DIR_SEP == '/' ? "/" : "\\") : "",
+                 stamp, n, ext);
     }
 }
 
@@ -957,14 +1011,12 @@ void app_default_folder(char *out, int len)
     out[0] = 0;
     if (SUCCEEDED(SHGetSpecialFolderLocation(NULL, CSIDL_PERSONAL, &id)) && id) {
         char p[MAX_PATH];
-        if (SHGetPathFromIDListA(id, p))
-            snprintf(out, (size_t)len, "%s", p);
+        if (SHGetPathFromIDListA(id, p)) snprintf(out, (size_t)len, "%s", p);
         CoTaskMemFree(id);
     }
-    if (!out[0])
-        snprintf(out, (size_t)len, "C:\\");
+    if (!out[0]) snprintf(out, (size_t)len, "C:\\");
 #elif defined(_WIN32)
-    static const GUID videos = { 0x18989b1d, 0x99b5, 0x455b, { 0x84, 0x1c, 0xab, 0x7c, 0x74, 0xe4, 0xdd, 0xfc } };
+    static const GUID videos = {0x18989b1d, 0x99b5, 0x455b, {0x84, 0x1c, 0xab, 0x7c, 0x74, 0xe4, 0xdd, 0xfc}};
     PWSTR w = NULL;
     out[0] = 0;
     if (SUCCEEDED(SHGetKnownFolderPath(&videos, 0, NULL, &w)))
@@ -990,12 +1042,10 @@ void app_default_folder(char *out, int len)
     if (f) {
         while (fgets(line, sizeof(line), f)) {
             char *v = strstr(line, "XDG_VIDEOS_DIR=\"");
-            if (v != line)
-                continue;
+            if (v != line) continue;
             v += 16;
             char *end = strchr(v, '"');
-            if (end)
-                *end = 0;
+            if (end) *end = 0;
             if (!strncmp(v, "$HOME", 5))
                 snprintf(out, (size_t)len, "%s%s", home ? home : "", v + 5);
             else
@@ -1004,8 +1054,7 @@ void app_default_folder(char *out, int len)
         fclose(f);
     }
 #endif
-    if (access(out, F_OK) != 0)
-        snprintf(out, (size_t)len, "%s", home ? home : ".");
+    if (access(out, F_OK) != 0) snprintf(out, (size_t)len, "%s", home ? home : ".");
 #endif
 }
 
@@ -1020,8 +1069,7 @@ static void settings_path(char *out, size_t len)
     char *slash;
     GetModuleFileNameA(NULL, dir, sizeof(dir));
     slash = strrchr(dir, '\\');
-    if (slash)
-        *slash = 0;
+    if (slash) *slash = 0;
     (void)base;
 #else
     snprintf(dir, sizeof(dir), "%s\\" APP_NAME, base ? base : ".");
@@ -1049,11 +1097,9 @@ void app_setting_str(const char *key, char *out, int len, const char *def)
     snprintf(out, (size_t)len, "%s", def ? def : "");
     settings_path(path, sizeof(path));
     FILE *f = app_fopen(path, "r");
-    if (!f)
-        return;
+    if (!f) return;
     while (fgets(line, sizeof(line), f)) {
-        if (strncmp(line, key, kl) || line[kl] != '=')
-            continue;
+        if (strncmp(line, key, kl) || line[kl] != '=') continue;
         line[strcspn(line, "\r\n")] = 0;
         snprintf(out, (size_t)len, "%s", line + kl + 1);
     }
@@ -1072,15 +1118,13 @@ void app_set_setting_str(const char *key, const char *v)
     char path[1200], line[1200];
     size_t kl = strlen(key), used = 0, cap = 4096;
     char *all = malloc(cap);
-    if (!all)
-        return;
+    if (!all) return;
     all[0] = 0;
     settings_path(path, sizeof(path));
     FILE *f = app_fopen(path, "r");
     if (f) {
         while (fgets(line, sizeof(line), f)) {
-            if (!strncmp(line, key, kl) && line[kl] == '=')
-                continue;
+            if (!strncmp(line, key, kl) && line[kl] == '=') continue;
             size_t n = strlen(line);
             if (used + n + 2 > cap) {
                 char *b = realloc(all, cap *= 2);
@@ -1115,7 +1159,10 @@ void app_set_setting_int(const char *key, int v)
 
 /* ---- recording ---- */
 
-static int write_file(void *ctx, const uint8_t *p, size_t n) { return fwrite(p, 1, n, ctx) == n ? 0 : -1; }
+static int write_file(void *ctx, const uint8_t *p, size_t n)
+{
+    return fwrite(p, 1, n, ctx) == n ? 0 : -1;
+}
 
 /* MPEG-2 for DVD (interlaced as DV is, bottom field first) and H.264 with x264
  * (deinterlaced, for computers and phones); the DV's 4:3 or 16:9 carries over. */
@@ -1125,33 +1172,108 @@ static decoder_t *start_encoder(int format, int pal, int hdv, int wide, const ch
     if (format == APP_FMT_MPEG2) {
         /* HDV is scaled down to DVD size, still interlaced */
         const char *vf = hdv ? (pal ? "scale=720:576:interl=1" : "scale=720:480:interl=1") : "null";
-        const char *args[] = { "-hide_banner", "-loglevel", "error", "-nostdin", "-probesize", hdv ? "2000000" : "5000000",
-                               "-f", in, "-i", "pipe:0", "-vf", vf, "-aspect", hdv || wide ? "16:9" : "4:3",
-                               "-map", "0:v:0", "-map", "0:a:0?", "-c:v", "mpeg2video", "-pix_fmt", "yuv420p",
-                               "-b:v", "8000k", "-maxrate", "9000k", "-bufsize", "1835k", "-g", pal ? "15" : "18",
-                               "-bf", "2", "-flags", "+ilme+ildct", "-alternate_scan", "1",
-                               "-c:a", "mp2", "-b:a", "224k", "-ar", "48000", "-ac", "2",
-                               "-f", "dvd", "-y", path, NULL };
+        const char *args[] = {"-hide_banner",
+                              "-loglevel",
+                              "error",
+                              "-nostdin",
+                              "-probesize",
+                              hdv ? "2000000" : "5000000",
+                              "-f",
+                              in,
+                              "-i",
+                              "pipe:0",
+                              "-vf",
+                              vf,
+                              "-aspect",
+                              hdv || wide ? "16:9" : "4:3",
+                              "-map",
+                              "0:v:0",
+                              "-map",
+                              "0:a:0?",
+                              "-c:v",
+                              "mpeg2video",
+                              "-pix_fmt",
+                              "yuv420p",
+                              "-b:v",
+                              "8000k",
+                              "-maxrate",
+                              "9000k",
+                              "-bufsize",
+                              "1835k",
+                              "-g",
+                              pal ? "15" : "18",
+                              "-bf",
+                              "2",
+                              "-flags",
+                              "+ilme+ildct",
+                              "-alternate_scan",
+                              "1",
+                              "-c:a",
+                              "mp2",
+                              "-b:a",
+                              "224k",
+                              "-ar",
+                              "48000",
+                              "-ac",
+                              "2",
+                              "-f",
+                              "dvd",
+                              "-y",
+                              path,
+                              NULL};
         return dec_start_queue(args, 0, NULL, NULL, REC_QUEUE, err, errlen);
     }
     /* SD video is cheap for x264, so use the medium preset: veryfast at CRF 20 looked blocky. A custom bitrate
      * is an average with a peak of twice that. */
     char kbps[16], peak[16];
     int k = format == APP_FMT_H264_CUSTOM ? app_setting_int("custom_kbps", 5000) : 0;
-    if (k < 100 || k > 100000)
-        k = format == APP_FMT_H264_CUSTOM ? 5000 : 0;
+    if (k < 100 || k > 100000) k = format == APP_FMT_H264_CUSTOM ? 5000 : 0;
     snprintf(kbps, sizeof(kbps), "%dk", k);
     snprintf(peak, sizeof(peak), "%dk", k * 2);
-    const char *args[] = { "-hide_banner", "-loglevel", "error", "-nostdin", "-probesize", hdv ? "2000000" : "5000000",
-                           "-f", in, "-i", "pipe:0",
-                           "-map", "0:v:0", "-map", "0:a:0?", "-vf",
-                           hdv ? "yadif=mode=send_frame:parity=auto,scale=trunc(ih*dar/2)*2:ih,setsar=1"
-                               : "yadif=mode=send_frame:parity=auto",
-                           "-c:v", "libx264", "-preset", "medium", "-pix_fmt", "yuv420p",
-                           k ? "-b:v" : "-crf", k ? kbps : "18", k ? "-maxrate" : "-g", k ? peak : "250",
-                           k ? "-bufsize" : "-bf", k ? peak : "3",
-                           "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2",
-                           "-movflags", "+faststart", "-f", "mp4", "-y", path, NULL };
+    const char *args[] = {"-hide_banner",
+                          "-loglevel",
+                          "error",
+                          "-nostdin",
+                          "-probesize",
+                          hdv ? "2000000" : "5000000",
+                          "-f",
+                          in,
+                          "-i",
+                          "pipe:0",
+                          "-map",
+                          "0:v:0",
+                          "-map",
+                          "0:a:0?",
+                          "-vf",
+                          hdv ? "yadif=mode=send_frame:parity=auto,scale=trunc(ih*dar/2)*2:ih,setsar=1"
+                              : "yadif=mode=send_frame:parity=auto",
+                          "-c:v",
+                          "libx264",
+                          "-preset",
+                          "medium",
+                          "-pix_fmt",
+                          "yuv420p",
+                          k ? "-b:v" : "-crf",
+                          k ? kbps : "18",
+                          k ? "-maxrate" : "-g",
+                          k ? peak : "250",
+                          k ? "-bufsize" : "-bf",
+                          k ? peak : "3",
+                          "-c:a",
+                          "aac",
+                          "-b:a",
+                          "192k",
+                          "-ar",
+                          "48000",
+                          "-ac",
+                          "2",
+                          "-movflags",
+                          "+faststart",
+                          "-f",
+                          "mp4",
+                          "-y",
+                          path,
+                          NULL};
     return dec_start_queue(args, 0, NULL, NULL, REC_QUEUE, err, errlen);
 }
 
@@ -1161,8 +1283,7 @@ int app_record_start(app_t *a, const char *folder, int format, char *path, int p
         snprintf(err, (size_t)errlen, "There is no picture to record yet. Press Play on the tape first.");
         return -1;
     }
-    if (format < 0 || format >= APP_FORMATS)
-        format = APP_FMT_DV;
+    if (format < 0 || format >= APP_FORMATS) format = APP_FMT_DV;
     pthread_mutex_lock(&a->data_lock);
     int busy = a->rec != NULL || a->enc != NULL;
     pthread_mutex_unlock(&a->data_lock);
@@ -1220,8 +1341,7 @@ static int finish_recording(sink_t *rec, FILE *f, decoder_t *enc)
             fprintf(stderr, APP_NAME ": %llu bytes were dropped because the disk was too slow\n",
                     (unsigned long long)dropped);
     }
-    if (f)
-        ok &= fclose(f) == 0;
+    if (f) ok &= fclose(f) == 0;
     if (enc) {
         uint64_t dropped = dec_dropped(enc);
         ok &= dec_finish(enc) == 0;
@@ -1245,8 +1365,7 @@ static void *stop_thread(void *arg)
 {
     stop_job_t *j = arg;
     int ok = finish_recording(j->rec, j->f, j->enc);
-    if (j->done)
-        j->done(j->user, ok, j->path);
+    if (j->done) j->done(j->user, ok, j->path);
     free(j);
     return NULL;
 }
@@ -1264,13 +1383,11 @@ void app_record_stop(app_t *a, app_done_cb done, void *user)
     __atomic_store_n(&a->auto_stop_due, 0, __ATOMIC_RELAXED);
     snprintf(path, sizeof(path), "%s", a->rec_path);
     pthread_mutex_unlock(&a->data_lock);
-    if (!rec && !enc)
-        return;
+    if (!rec && !enc) return;
     stop_job_t *j = calloc(1, sizeof(*j));
     if (!j) {
         int ok = finish_recording(rec, f, enc);
-        if (done)
-            done(user, ok, path);
+        if (done) done(user, ok, path);
         return;
     }
     j->rec = rec;
@@ -1309,16 +1426,14 @@ static uint64_t file_size(const char *path)
 #if defined(WIN9X)
     HANDLE h = CreateFileA(path, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL);
     DWORD hi = 0, lo;
-    if (h == INVALID_HANDLE_VALUE)
-        return 0;
+    if (h == INVALID_HANDLE_VALUE) return 0;
     lo = GetFileSize(h, &hi);
     CloseHandle(h);
     return lo == INVALID_FILE_SIZE ? 0 : ((uint64_t)hi << 32) | lo;
 #elif defined(_WIN32)
     wchar_t wp[1024];
     struct _stat64 st;
-    if (!MultiByteToWideChar(CP_UTF8, 0, path, -1, wp, 1024) || _wstat64(wp, &st))
-        return 0;
+    if (!MultiByteToWideChar(CP_UTF8, 0, path, -1, wp, 1024) || _wstat64(wp, &st)) return 0;
     return (uint64_t)st.st_size;
 #else
     struct stat st;
@@ -1337,19 +1452,25 @@ uint64_t app_record_bytes(app_t *a)
     return enc ? file_size(path) : b;
 }
 
-void app_set_auto_stop(app_t *a, int on) { __atomic_store_n(&a->auto_stop, on != 0, __ATOMIC_RELAXED); }
+void app_set_auto_stop(app_t *a, int on)
+{
+    __atomic_store_n(&a->auto_stop, on != 0, __ATOMIC_RELAXED);
+}
 
-int app_auto_stop_due(app_t *a) { return __atomic_load_n(&a->auto_stop_due, __ATOMIC_RELAXED); }
+int app_auto_stop_due(app_t *a)
+{
+    return __atomic_load_n(&a->auto_stop_due, __ATOMIC_RELAXED);
+}
 
-const int app_stop_after_minutes[APP_STOP_AFTERS] = { 0, 5, 10, 15, 30, 60, 90, 120, 180, 240, 360, 480, 600, 720 };
-const char *const app_stop_after_names[APP_STOP_AFTERS] = { "No limit", "5 min", "10 min", "15 min", "30 min",
-                                                            "1 hour", "1.5 hours", "2 hours", "3 hours",
-    "4 hours", "6 hours", "8 hours", "10 hours", "12 hours" };
+const int app_stop_after_minutes[APP_STOP_AFTERS] = {0, 5, 10, 15, 30, 60, 90, 120, 180, 240, 360, 480, 600, 720};
+const char *const app_stop_after_names[APP_STOP_AFTERS] = {"No limit", "5 min",     "10 min",   "15 min",  "30 min",
+                                                           "1 hour",   "1.5 hours", "2 hours",  "3 hours", "4 hours",
+                                                           "6 hours",  "8 hours",   "10 hours", "12 hours"};
 
 void app_set_stop_after(app_t *a, int index)
 {
-    __atomic_store_n(&a->stop_after,
-                     index >= 0 && index < APP_STOP_AFTERS ? app_stop_after_minutes[index] : 0, __ATOMIC_RELAXED);
+    __atomic_store_n(&a->stop_after, index >= 0 && index < APP_STOP_AFTERS ? app_stop_after_minutes[index] : 0,
+                     __ATOMIC_RELAXED);
 }
 
 void app_set_stop_after_minutes(app_t *a, int minutes)
@@ -1368,13 +1489,10 @@ int app_parse_stop_after(const char *text)
     char buf[64];
     size_t n = 0;
     for (; text && *text && n < sizeof(buf) - 1; text++)
-        if (*text != ' ' && *text != '\t')
-            buf[n++] = (char)(*text >= 'A' && *text <= 'Z' ? *text + 32 : *text);
+        if (*text != ' ' && *text != '\t') buf[n++] = (char)(*text >= 'A' && *text <= 'Z' ? *text + 32 : *text);
     buf[n] = 0;
-    if (!n)
-        return -1;
-    if (!strcmp(buf, "nolimit") || !strcmp(buf, "none") || !strcmp(buf, "off"))
-        return 0;
+    if (!n) return -1;
+    if (!strcmp(buf, "nolimit") || !strcmp(buf, "none") || !strcmp(buf, "off")) return 0;
     char *end;
     double v = strtod(buf, &end);
     if (end == buf || !(v >= 0 && v < 1e9)) /* also rejects nan, and keeps the casts below in range */
@@ -1383,8 +1501,7 @@ int app_parse_stop_after(const char *text)
     if (*end == ':') { /* h:mm */
         char *end2;
         long m = strtol(end + 1, &end2, 10);
-        if (end2 == end + 1 || m < 0 || m > 59 || *end2)
-            return -1;
+        if (end2 == end + 1 || m < 0 || m > 59 || *end2) return -1;
         minutes = (long)v * 60.0 + (double)m;
     } else {
         const char *rest = end;
@@ -1392,25 +1509,21 @@ int app_parse_stop_after(const char *text)
             rest++;
         size_t ul = (size_t)(rest - end);
         char unit[16];
-        if (ul >= sizeof(unit))
-            return -1;
+        if (ul >= sizeof(unit)) return -1;
         memcpy(unit, end, ul);
         unit[ul] = 0;
         if (!*unit || !strcmp(unit, "m") || !strcmp(unit, "min") || !strcmp(unit, "mins") || !strcmp(unit, "minute") ||
             !strcmp(unit, "minutes")) {
             minutes = v;
-            if (*rest)
-                return -1;
+            if (*rest) return -1;
         } else if (!strcmp(unit, "h") || !strcmp(unit, "hr") || !strcmp(unit, "hrs") || !strcmp(unit, "hour") ||
                    !strcmp(unit, "hours")) {
             minutes = v * 60.0;
             if (*rest) { /* "2h15", "2h15min" */
                 char *end2;
                 long m = strtol(rest, &end2, 10);
-                if (end2 == rest || m < 0 || m > 59)
-                    return -1;
-                if (strcmp(end2, "") && strcmp(end2, "m") && strcmp(end2, "min") && strcmp(end2, "mins"))
-                    return -1;
+                if (end2 == rest || m < 0 || m > 59) return -1;
+                if (strcmp(end2, "") && strcmp(end2, "m") && strcmp(end2, "min") && strcmp(end2, "mins")) return -1;
                 minutes += (double)m;
             }
         } else {
@@ -1418,8 +1531,7 @@ int app_parse_stop_after(const char *text)
         }
     }
     minutes += 0.5;
-    if (minutes > APP_STOP_AFTER_MAX)
-        return APP_STOP_AFTER_MAX;
+    if (minutes > APP_STOP_AFTER_MAX) return APP_STOP_AFTER_MAX;
     return (int)minutes;
 }
 
@@ -1480,8 +1592,7 @@ static void png_chunk(FILE *f, const char *type, const uint8_t *data, uint32_t l
     be32(h, len);
     memcpy(h + 4, type, 4);
     fwrite(h, 1, 8, f);
-    if (len)
-        fwrite(data, 1, len, f);
+    if (len) fwrite(data, 1, len, f);
     uint32_t c = crc32_update(crc32_update(0, (const uint8_t *)type, 4), data, len);
     be32(h, c);
     fwrite(h, 1, 4, f);
@@ -1490,8 +1601,7 @@ static void png_chunk(FILE *f, const char *type, const uint8_t *data, uint32_t l
 static int write_png(const char *path, const uint8_t *rgb, int w, int h)
 {
     FILE *f = app_fopen(path, "wb");
-    if (!f)
-        return -1;
+    if (!f) return -1;
     fwrite("\x89PNG\r\n\x1a\n", 1, 8, f);
     uint8_t ihdr[13];
     be32(ihdr, (uint32_t)w);
@@ -1563,8 +1673,7 @@ int app_snapshot(app_t *a, const char *folder, char *path, int pathlen, char *er
             double fx = (x + 0.5) * w / ow - 0.5;
             int x0 = fx < 0 ? 0 : (int)fx, x1 = x0 + 1 < w ? x0 + 1 : x0;
             double t = fx - x0;
-            if (t < 0)
-                t = 0;
+            if (t < 0) t = 0;
             for (int c = 0; c < 3; c++) {
                 int sh = 16 - 8 * c;
                 double v = ((row[x0] >> sh) & 0xff) * (1 - t) + ((row[x1] >> sh) & 0xff) * t;
@@ -1575,8 +1684,7 @@ int app_snapshot(app_t *a, const char *folder, char *path, int pathlen, char *er
     make_dir(folder);
     app_timestamped_path(folder, "png", path, pathlen);
     int r = write_png(path, dst, ow, oh);
-    if (r)
-        snprintf(err, (size_t)errlen, "Cannot write %s", path);
+    if (r) snprintf(err, (size_t)errlen, "Cannot write %s", path);
     free(src);
     free(dst);
     return r;

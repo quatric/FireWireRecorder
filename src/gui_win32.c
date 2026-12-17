@@ -31,16 +31,41 @@
 #endif
 
 enum { TAPE_REW, TAPE_PLAY, TAPE_PAUSE, TAPE_STOP, TAPE_FF, TAPE_BUTTONS };
-static const fwdv_cmd_t tape_cmds[TAPE_BUTTONS] = { FWDV_REWIND, FWDV_PLAY, FWDV_PAUSE, FWDV_STOP, FWDV_FFWD };
+static const fwdv_cmd_t tape_cmds[TAPE_BUTTONS] = {FWDV_REWIND, FWDV_PLAY, FWDV_PAUSE, FWDV_STOP, FWDV_FFWD};
 
 enum {
     ID_TAPE = 100, /* ID_TAPE + TAPE_* */
-    ID_TIMECODE = 110, ID_TAPESTATE, ID_FORMAT, ID_AUTOSTOP, ID_PREVIEW, ID_FOLDER, ID_RECORD, ID_MONITOR, ID_VOLUME, ID_TIME,
-    ID_STATUS, ID_METER_L, ID_METER_R, ID_LBL_FORMAT, ID_LBL_SAVE, ID_LBL_L, ID_LBL_R, ID_LBL_STOP, ID_STOPAFTER,
-    IDM_RECORD = 200, IDM_SNAPSHOT, IDM_CHOOSE_FOLDER, IDM_OPEN_FOLDER, IDM_EXIT, IDM_FULLSCREEN, IDM_ESCAPE,
-    IDM_PREVIEW, IDM_RCLICK_SNAP,
+    ID_TIMECODE = 110,
+    ID_TAPESTATE,
+    ID_FORMAT,
+    ID_AUTOSTOP,
+    ID_PREVIEW,
+    ID_FOLDER,
+    ID_RECORD,
+    ID_MONITOR,
+    ID_VOLUME,
+    ID_TIME,
+    ID_STATUS,
+    ID_METER_L,
+    ID_METER_R,
+    ID_LBL_FORMAT,
+    ID_LBL_SAVE,
+    ID_LBL_L,
+    ID_LBL_R,
+    ID_LBL_STOP,
+    ID_STOPAFTER,
+    IDM_RECORD = 200,
+    IDM_SNAPSHOT,
+    IDM_CHOOSE_FOLDER,
+    IDM_OPEN_FOLDER,
+    IDM_EXIT,
+    IDM_FULLSCREEN,
+    IDM_ESCAPE,
+    IDM_PREVIEW,
+    IDM_RCLICK_SNAP,
     IDM_TAPE = 220, /* IDM_TAPE + TAPE_* */
-    TIMER_FRAME = 1, TIMER_UI = 2,
+    TIMER_FRAME = 1,
+    TIMER_UI = 2,
     WM_APP_RECDONE = WM_APP + 1,
 };
 #ifdef WIN9X
@@ -70,38 +95,45 @@ static struct {
     double level[2];
     int fullscreen;
     WINDOWPLACEMENT placement;
-    char message[300];   /* "Saved ..." for a few seconds */
+    char message[300]; /* "Saved ..." for a few seconds */
     DWORD message_until;
 } G;
 
-static int S(int v) { return MulDiv(v, G.dpi, 96); }
+static int S(int v)
+{
+    return MulDiv(v, G.dpi, 96);
+}
 
 #ifdef UNICODE
 #define GL(w, a) TEXT(w)
-#define EMDASH "\xe2\x80\x94" /* in the UTF-8 strings the engine and status line use */
+#define EMDASH   "\xe2\x80\x94" /* in the UTF-8 strings the engine and status line use */
 #define ELLIPSIS "\xe2\x80\xa6"
 #else
 /* Windows 9x has no Unicode windows: text stays in the ANSI code page end to end, and glyphs fall back to ASCII */
 #define GL(w, a) a
-#define EMDASH "-"
+#define EMDASH   "-"
 #define ELLIPSIS "..."
 #endif
 
 #ifdef UNICODE
 static void utf8_to_w(const char *s, TCHAR *w, int len)
 {
-    if (!MultiByteToWideChar(CP_UTF8, 0, s, -1, w, len))
-        w[0] = 0;
+    if (!MultiByteToWideChar(CP_UTF8, 0, s, -1, w, len)) w[0] = 0;
 }
 
 static void w_to_utf8(const TCHAR *w, char *s, int len)
 {
-    if (!WideCharToMultiByte(CP_UTF8, 0, w, -1, s, len, NULL, NULL))
-        s[0] = 0;
+    if (!WideCharToMultiByte(CP_UTF8, 0, w, -1, s, len, NULL, NULL)) s[0] = 0;
 }
 #else
-static void utf8_to_w(const char *s, TCHAR *w, int len) { snprintf(w, (size_t)len, "%s", s); }
-static void w_to_utf8(const TCHAR *w, char *s, int len) { snprintf(s, (size_t)len, "%s", w); }
+static void utf8_to_w(const char *s, TCHAR *w, int len)
+{
+    snprintf(w, (size_t)len, "%s", s);
+}
+static void w_to_utf8(const TCHAR *w, char *s, int len)
+{
+    snprintf(s, (size_t)len, "%s", w);
+}
 #endif
 
 static void set_text(HWND h, const char *utf8)
@@ -123,13 +155,18 @@ static const char *base_name(const char *path)
 {
     const char *b = path;
     for (const char *p = path; *p; p++)
-        if (*p == '\\' || *p == '/')
-            b = p + 1;
+        if (*p == '\\' || *p == '/') b = p + 1;
     return b;
 }
 
-static int sel(HWND combo) { return (int)SendMessage(combo, CB_GETCURSEL, 0, 0); }
-static int checked(HWND b) { return SendMessage(b, BM_GETCHECK, 0, 0) == BST_CHECKED; }
+static int sel(HWND combo)
+{
+    return (int)SendMessage(combo, CB_GETCURSEL, 0, 0);
+}
+static int checked(HWND b)
+{
+    return SendMessage(b, BM_GETCHECK, 0, 0) == BST_CHECKED;
+}
 
 static void update_folder_button(void)
 {
@@ -149,7 +186,7 @@ static RECT picture_rect(RECT c)
         h = ch;
         w = (int)(ch * ar);
     }
-    RECT r = { c.left + (cw - w) / 2, c.top + (ch - h) / 2, 0, 0 };
+    RECT r = {c.left + (cw - w) / 2, c.top + (ch - h) / 2, 0, 0};
     r.right = r.left + w;
     r.bottom = r.top + h;
     return r;
@@ -164,8 +201,7 @@ static LRESULT CALLBACK preview_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
         SendMessage(G.wnd, WM_COMMAND, IDM_FULLSCREEN, 0);
         return 0;
     case WM_RBUTTONUP:
-        if (app_setting_int("right_click_snapshot", 1))
-            SendMessage(G.wnd, WM_COMMAND, IDM_SNAPSHOT, 0);
+        if (app_setting_int("right_click_snapshot", 1)) SendMessage(G.wnd, WM_COMMAND, IDM_SNAPSHOT, 0);
         return 0;
     case WM_PAINT: {
         PAINTSTRUCT ps;
@@ -174,12 +210,14 @@ static LRESULT CALLBACK preview_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
         GetClientRect(h, &c);
         r = picture_rect(c);
         HBRUSH black = GetStockObject(BLACK_BRUSH);
-        RECT bars[4] = { { c.left, c.top, c.right, r.top }, { c.left, r.bottom, c.right, c.bottom },
-                         { c.left, r.top, r.left, r.bottom }, { r.right, r.top, c.right, r.bottom } };
+        RECT bars[4] = {{c.left, c.top, c.right, r.top},
+                        {c.left, r.bottom, c.right, c.bottom},
+                        {c.left, r.top, r.left, r.bottom},
+                        {r.right, r.top, c.right, r.bottom}};
         for (int i = 0; i < 4; i++)
             FillRect(dc, &bars[i], black);
         if (G.frame) {
-            BITMAPINFO bi = { 0 };
+            BITMAPINFO bi = {0};
             bi.bmiHeader.biSize = sizeof(bi.bmiHeader);
             bi.bmiHeader.biWidth = G.w;
             bi.bmiHeader.biHeight = -G.h; /* top-down */
@@ -209,11 +247,12 @@ static LRESULT CALLBACK preview_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
         if (G.app && app_is_recording(G.app)) {
             TCHAR badge[64];
             int s = (int)app_record_seconds(G.app);
-            _sntprintf(badge, 64, GL(" \x25CF REC %02d:%02d:%02d ", " REC %02d:%02d:%02d "), s / 3600, s / 60 % 60, s % 60);
+            _sntprintf(badge, 64, GL(" \x25CF REC %02d:%02d:%02d ", " REC %02d:%02d:%02d "), s / 3600, s / 60 % 60,
+                       s % 60);
             HFONT old = SelectObject(dc, G.badge_font);
-            RECT tr = { 0, 0, 0, 0 };
+            RECT tr = {0, 0, 0, 0};
             DrawText(dc, badge, -1, &tr, DT_CALCRECT | DT_SINGLELINE);
-            RECT br = { r.left + S(10), r.top + S(10), r.left + S(10) + tr.right + S(8), r.top + S(10) + S(22) };
+            RECT br = {r.left + S(10), r.top + S(10), r.left + S(10) + tr.right + S(8), r.top + S(10) + S(22)};
             HBRUSH red = CreateSolidBrush(RGB(204, 13, 13));
             FillRect(dc, &br, red);
             DeleteObject(red);
@@ -240,7 +279,7 @@ static void draw_meter(DRAWITEMSTRUCT *d)
     double v = G.level[c] / 60.0; /* dBFS + 60 */
     int w = (int)((r.right - r.left) * v);
     COLORREF col = G.level[c] > 57 ? RGB(230, 50, 40) : G.level[c] > 48 ? RGB(240, 200, 40) : RGB(60, 200, 80);
-    RECT f = { r.left, r.top, r.left + w, r.bottom };
+    RECT f = {r.left, r.top, r.left + w, r.bottom};
     HBRUSH b = CreateSolidBrush(col);
     FillRect(d->hDC, &f, b);
     DeleteObject(b);
@@ -271,9 +310,12 @@ static void layout(void)
     MoveWindow(G.tape_state, x, y1 + S(6), c.right - x - S(12), lh, TRUE);
 
     x = S(12);
-    struct { HWND h; int w, dy, hh, gap; } row2[] = {
-        { G.labels[0], 50, 3, 20, 6 },   { G.format, 110, 0, 200, 16 }, { G.autostop, 150, 2, 20, 12 },
-        { G.previewchk, 80, 2, 20, 16 }, { G.labels[1], 50, 3, 20, 6 }, { G.folder_btn, 180, -1, 26, 6 },
+    struct {
+        HWND h;
+        int w, dy, hh, gap;
+    } row2[] = {
+        {G.labels[0], 50, 3, 20, 6},   {G.format, 110, 0, 200, 16}, {G.autostop, 150, 2, 20, 12},
+        {G.previewchk, 80, 2, 20, 16}, {G.labels[1], 50, 3, 20, 6}, {G.folder_btn, 180, -1, 26, 6},
     };
     for (size_t i = 0; i < sizeof(row2) / sizeof(row2[0]); i++) {
         MoveWindow(row2[i].h, x, y2 + S(row2[i].dy), S(row2[i].w), S(row2[i].hh), TRUE);
@@ -302,8 +344,8 @@ static void layout(void)
 
 static HWND make(const TCHAR *cls, const TCHAR *text, DWORD style, int id)
 {
-    HWND h = CreateWindowEx(0, cls, text, WS_CHILD | WS_VISIBLE | style, 0, 0, 10, 10, G.wnd,
-                             (HMENU)(INT_PTR)id, G.inst, NULL);
+    HWND h = CreateWindowEx(0, cls, text, WS_CHILD | WS_VISIBLE | style, 0, 0, 10, 10, G.wnd, (HMENU)(INT_PTR)id,
+                            G.inst, NULL);
     SendMessage(h, WM_SETFONT, (WPARAM)G.font, TRUE);
     return h;
 }
@@ -321,10 +363,11 @@ static HWND make_combo(int id, const char *const *names, int n)
 
 static void build_controls(void)
 {
-    static const TCHAR *const glyphs[TAPE_BUTTONS] = { GL("\x25C0\x25C0", "<<"), GL("\x25B6", ">"), GL("\x275A\x275A", "||"), GL("\x25A0", "[]"),
-                                                         GL("\x25B6\x25B6", ">>") };
+    static const TCHAR *const glyphs[TAPE_BUTTONS] = {GL("\x25C0\x25C0", "<<"), GL("\x25B6", ">"),
+                                                      GL("\x275A\x275A", "||"), GL("\x25A0", "[]"),
+                                                      GL("\x25B6\x25B6", ">>")};
     G.preview = CreateWindowEx(0, TEXT("FireWirePreview"), TEXT(""), WS_CHILD | WS_VISIBLE, 0, 0, 10, 10, G.wnd, NULL,
-                                G.inst, NULL);
+                               G.inst, NULL);
     for (int i = 0; i < TAPE_BUTTONS; i++)
         G.tape[i] = make(TEXT("BUTTON"), glyphs[i], BS_PUSHBUTTON | WS_TABSTOP, ID_TAPE + i);
     G.timecode = make(TEXT("STATIC"), TEXT("--:--:--.--"), 0, ID_TIMECODE);
@@ -377,7 +420,7 @@ static void build_menu(void)
     AppendMenu(view, MF_STRING, IDM_PREVIEW, TEXT("Show &Preview\tCtrl+E"));
     AppendMenu(view, MF_STRING, IDM_FULLSCREEN, TEXT("&Full Screen\tF11"));
     AppendMenu(view, MF_STRING | (app_setting_int("right_click_snapshot", 1) ? MF_CHECKED : 0), IDM_RCLICK_SNAP,
-                TEXT("&Right-Click Saves Snapshot"));
+               TEXT("&Right-Click Saves Snapshot"));
     G.menu = CreateMenu();
     AppendMenu(G.menu, MF_POPUP, (UINT_PTR)file, TEXT("&File"));
     AppendMenu(G.menu, MF_POPUP, (UINT_PTR)tape, TEXT("&Tape"));
@@ -391,7 +434,7 @@ static void build_menu(void)
 static void choose_folder(void)
 {
     char path[MAX_PATH];
-    BROWSEINFOA bi = { G.wnd, NULL, path, "Choose the recording folder", BIF_RETURNONLYFSDIRS, NULL, 0, 0 };
+    BROWSEINFOA bi = {G.wnd, NULL, path, "Choose the recording folder", BIF_RETURNONLYFSDIRS, NULL, 0, 0};
     LPITEMIDLIST id = SHBrowseForFolderA(&bi);
     if (id) {
         if (SHGetPathFromIDListA(id, path)) {
@@ -405,12 +448,11 @@ static void choose_folder(void)
 #else
 static void choose_folder(void)
 {
-    static const GUID clsid = { 0xdc1c5a9c, 0xe88a, 0x4dde, { 0xa5, 0xa1, 0x60, 0xf8, 0x2a, 0x20, 0xae, 0xf7 } };
-    static const GUID iid = { 0xd57c7288, 0xd4ad, 0x4768, { 0xbe, 0x02, 0x9d, 0x96, 0x95, 0x32, 0xd9, 0x60 } };
-    static const GUID iid_item = { 0x43826d1e, 0xe718, 0x42ee, { 0xbc, 0x55, 0xa1, 0xe2, 0x61, 0xc3, 0x7b, 0xfe } };
+    static const GUID clsid = {0xdc1c5a9c, 0xe88a, 0x4dde, {0xa5, 0xa1, 0x60, 0xf8, 0x2a, 0x20, 0xae, 0xf7}};
+    static const GUID iid = {0xd57c7288, 0xd4ad, 0x4768, {0xbe, 0x02, 0x9d, 0x96, 0x95, 0x32, 0xd9, 0x60}};
+    static const GUID iid_item = {0x43826d1e, 0xe718, 0x42ee, {0xbc, 0x55, 0xa1, 0xe2, 0x61, 0xc3, 0x7b, 0xfe}};
     IFileOpenDialog *dlg = NULL;
-    if (FAILED(CoCreateInstance(&clsid, NULL, CLSCTX_INPROC_SERVER, &iid, (void **)&dlg)))
-        return;
+    if (FAILED(CoCreateInstance(&clsid, NULL, CLSCTX_INPROC_SERVER, &iid, (void **)&dlg))) return;
     DWORD opts = 0;
     IFileOpenDialog_GetOptions(dlg, &opts);
     IFileOpenDialog_SetOptions(dlg, opts | FOS_PICKFOLDERS | FOS_FORCEFILESYSTEM);
@@ -478,7 +520,7 @@ static void set_recording_ui(int recording)
 {
     SetWindowText(G.record, recording ? GL("\x25A0  Stop", "Stop") : GL("\x25CF  Record", "Record"));
     ModifyMenu(G.menu, IDM_RECORD, MF_BYCOMMAND | MF_STRING, IDM_RECORD,
-                recording ? TEXT("&Stop Recording\tCtrl+R") : TEXT("&Start Recording\tCtrl+R"));
+               recording ? TEXT("&Stop Recording\tCtrl+R") : TEXT("&Start Recording\tCtrl+R"));
     update_enabled();
 }
 
@@ -487,8 +529,7 @@ static void rec_done(void *user, int ok, const char *path)
     (void)user;
     size_t n = strlen(path) + 1;
     char *copy = malloc(n);
-    if (copy)
-        memcpy(copy, path, n);
+    if (copy) memcpy(copy, path, n);
     PostMessage(G.wnd, WM_APP_RECDONE, (WPARAM)ok, (LPARAM)copy);
 }
 
@@ -502,8 +543,7 @@ static void stop_recording(void)
 
 static void toggle_record(void)
 {
-    if (G.finishing)
-        return;
+    if (G.finishing) return;
     if (app_is_recording(G.app)) {
         stop_recording();
         return;
@@ -538,15 +578,13 @@ static DWORD WINAPI tape_thread(LPVOID arg)
 
 static void tape(int i)
 {
-    if (i < 0 || i >= TAPE_BUTTONS)
-        return;
+    if (i < 0 || i >= TAPE_BUTTONS) return;
     fwdv_cmd_t cmd = tape_cmds[i];
     fwdv_status_t st;
     if (cmd == FWDV_PLAY && app_tape_status(G.app, &st) == 0 && st.mode == FWDV_MODE_PLAYING)
         cmd = FWDV_PAUSE; /* Play while playing pauses, as on the camcorder */
     HANDLE t = CreateThread(NULL, 0, tape_thread, (LPVOID)(INT_PTR)cmd, 0, NULL);
-    if (t)
-        CloseHandle(t);
+    if (t) CloseHandle(t);
 }
 
 static void set_preview(int on)
@@ -555,22 +593,22 @@ static void set_preview(int on)
     CheckMenuItem(G.menu, IDM_PREVIEW, MF_BYCOMMAND | (on ? MF_CHECKED : MF_UNCHECKED));
     app_set_preview(G.app, on);
     app_set_setting_int("preview", on);
-    if (!on && G.frame)
-        memset(G.frame, 0, (size_t)G.w * G.h * 4);
+    if (!on && G.frame) memset(G.frame, 0, (size_t)G.w * G.h * 4);
     InvalidateRect(G.preview, NULL, FALSE);
 }
 
 static void toggle_fullscreen(void)
 {
     DWORD style = (DWORD)GetWindowLong(G.wnd, GWL_STYLE);
-    HWND bar[] = { G.tape[0], G.tape[1], G.tape[2], G.tape[3], G.tape[4], G.timecode, G.tape_state, G.format,
-                   G.autostop, G.previewchk, G.folder_btn, G.record, G.monitor, G.volume, G.time, G.status, G.meter[0],
-                   G.meter[1], G.labels[0], G.labels[1], G.labels[2], G.labels[3], G.labels[4], G.stopafter };
+    HWND bar[] = {G.tape[0],    G.tape[1],   G.tape[2],   G.tape[3],    G.tape[4],    G.timecode,
+                  G.tape_state, G.format,    G.autostop,  G.previewchk, G.folder_btn, G.record,
+                  G.monitor,    G.volume,    G.time,      G.status,     G.meter[0],   G.meter[1],
+                  G.labels[0],  G.labels[1], G.labels[2], G.labels[3],  G.labels[4],  G.stopafter};
     G.fullscreen = !G.fullscreen;
     for (size_t i = 0; i < sizeof(bar) / sizeof(bar[0]); i++)
         ShowWindow(bar[i], G.fullscreen ? SW_HIDE : SW_SHOW);
     if (G.fullscreen) {
-        MONITORINFO mi = { sizeof(mi) };
+        MONITORINFO mi = {sizeof(mi)};
         G.placement.length = sizeof(G.placement);
         GetWindowPlacement(G.wnd, &G.placement);
         GetMonitorInfo(MonitorFromWindow(G.wnd, MONITOR_DEFAULTTONEAREST), &mi);
@@ -608,14 +646,11 @@ static void tick_ui(void)
     char tc[32] = "--:--:--.--";
     const char *mode = "";
     if (connected && app_tape_status(G.app, &ts) == 0) {
-        static const char *const modes[] = { "", "Stopped", "Playing", "Paused", "Rewinding",
-                                             "Fast forwarding", "Reverse", "Recording", "Camera" };
-        if (ts.tc_valid)
-            snprintf(tc, sizeof(tc), "%02d:%02d:%02d.%02d", ts.tc_h, ts.tc_m, ts.tc_s, ts.tc_f);
-        if ((unsigned)ts.mode < sizeof(modes) / sizeof(modes[0]))
-            mode = modes[ts.mode];
-        if (ts.has_tape == 0 && ts.mode != FWDV_MODE_CAMERA)
-            mode = "No tape";
+        static const char *const modes[] = {"",        "Stopped",   "Playing", "Paused", "Rewinding", "Fast forwarding",
+                                            "Reverse", "Recording", "Camera"};
+        if (ts.tc_valid) snprintf(tc, sizeof(tc), "%02d:%02d:%02d.%02d", ts.tc_h, ts.tc_m, ts.tc_s, ts.tc_f);
+        if ((unsigned)ts.mode < sizeof(modes) / sizeof(modes[0])) mode = modes[ts.mode];
+        if (ts.has_tape == 0 && ts.mode != FWDV_MODE_CAMERA) mode = "No tape";
     }
     char shot[32], state[96];
     if (app_tape_datetime(G.app, shot, sizeof(shot)))
@@ -634,18 +669,16 @@ static void tick_ui(void)
         snprintf(t, sizeof(t), "%02d:%02d:%02d", s / 3600, s / 60 % 60, s % 60);
         set_text(G.time, t);
         int fmt = sel(G.format);
-        if (fmt < 0 || fmt >= APP_FORMATS)
-            fmt = 0;
+        if (fmt < 0 || fmt >= APP_FORMATS) fmt = 0;
         char full[800];
         snprintf(full, sizeof(full), "Recording %s %.1f MB " EMDASH " %s", app_format_names[fmt],
                  app_record_bytes(G.app) / 1e6, status);
         set_text(G.status, full);
     } else {
-        if (!G.finishing)
-            set_text(G.time, "00:00:00");
+        if (!G.finishing) set_text(G.time, "00:00:00");
         set_text(G.status, G.finishing ? "Finishing the file" ELLIPSIS ""
                            : G.message[0] && (int)(G.message_until - GetTickCount()) > 0 ? G.message
-                                                                                       : status);
+                                                                                         : status);
     }
 
     char title[200], name[128];
@@ -660,7 +693,6 @@ static void tick_ui(void)
     if (st != APP_STREAMING || st != last)
         InvalidateRect(G.preview, NULL, FALSE); /* the message on the black picture */
     last = st;
-
 }
 
 /* ---- main window ---- */
@@ -690,14 +722,17 @@ static int stop_after_typed(void)
 
 /* ---- a small modal box asking for a number (the custom bitrate) ---- */
 
-static struct { HWND wnd, edit; int done, ok; wchar_t text[32]; } ask;
+static struct {
+    HWND wnd, edit;
+    int done, ok;
+    wchar_t text[32];
+} ask;
 
 static LRESULT CALLBACK ask_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
 {
     if (msg == WM_COMMAND && (LOWORD(wp) == IDOK || LOWORD(wp) == IDCANCEL)) {
         ask.ok = LOWORD(wp) == IDOK;
-        if (ask.ok)
-            GetWindowTextW(ask.edit, ask.text, 32);
+        if (ask.ok) GetWindowTextW(ask.edit, ask.text, 32);
         ask.done = 1;
         return 0;
     }
@@ -714,7 +749,7 @@ static int ask_number(HWND parent, const wchar_t *title, const wchar_t *prompt, 
     static int registered;
     HINSTANCE inst = GetModuleHandleW(NULL);
     if (!registered) {
-        WNDCLASSEXW wc = { sizeof(wc) };
+        WNDCLASSEXW wc = {sizeof(wc)};
         wc.lpfnWndProc = ask_proc;
         wc.hInstance = inst;
         wc.hCursor = LoadCursor(NULL, IDC_ARROW);
@@ -732,11 +767,13 @@ static int ask_number(HWND parent, const wchar_t *title, const wchar_t *prompt, 
     wchar_t cur[32];
     swprintf(cur, 32, L"%g", *v);
     HWND kid[4];
-    kid[0] = CreateWindowExW(0, L"STATIC", prompt, WS_CHILD | WS_VISIBLE, S(12), S(10), S(280), S(20), ask.wnd, NULL, inst, NULL);
-    ask.edit = kid[1] = CreateWindowExW(WS_EX_CLIENTEDGE, L"EDIT", cur, WS_CHILD | WS_VISIBLE | WS_TABSTOP | ES_AUTOHSCROLL,
-                                        S(12), S(34), S(280), S(24), ask.wnd, NULL, inst, NULL);
-    kid[2] = CreateWindowExW(0, L"BUTTON", L"OK", WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_DEFPUSHBUTTON, S(130), S(70), S(78),
-                             S(26), ask.wnd, (HMENU)(INT_PTR)IDOK, inst, NULL);
+    kid[0] = CreateWindowExW(0, L"STATIC", prompt, WS_CHILD | WS_VISIBLE, S(12), S(10), S(280), S(20), ask.wnd, NULL,
+                             inst, NULL);
+    ask.edit = kid[1] =
+        CreateWindowExW(WS_EX_CLIENTEDGE, L"EDIT", cur, WS_CHILD | WS_VISIBLE | WS_TABSTOP | ES_AUTOHSCROLL, S(12),
+                        S(34), S(280), S(24), ask.wnd, NULL, inst, NULL);
+    kid[2] = CreateWindowExW(0, L"BUTTON", L"OK", WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_DEFPUSHBUTTON, S(130), S(70),
+                             S(78), S(26), ask.wnd, (HMENU)(INT_PTR)IDOK, inst, NULL);
     kid[3] = CreateWindowExW(0, L"BUTTON", L"Cancel", WS_CHILD | WS_VISIBLE | WS_TABSTOP, S(214), S(70), S(78), S(26),
                              ask.wnd, (HMENU)(INT_PTR)IDCANCEL, inst, NULL);
     for (int i = 0; i < 4; i++)
@@ -755,8 +792,7 @@ static int ask_number(HWND parent, const wchar_t *title, const wchar_t *prompt, 
     EnableWindow(parent, TRUE);
     DestroyWindow(ask.wnd);
     SetForegroundWindow(parent);
-    if (!ask.ok)
-        return 0;
+    if (!ask.ok) return 0;
     double x = wcstod(ask.text, NULL);
     *v = x < lo ? lo : x > hi ? hi : x;
     return 1;
@@ -776,10 +812,8 @@ static LRESULT CALLBACK wnd_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
     }
     case WM_CTLCOLORSTATIC:
         for (int i = 0; i < NLABELS; i++)
-            if ((HWND)lp == G.labels[i])
-                SetTextColor((HDC)wp, GetSysColor(COLOR_GRAYTEXT));
-        if ((HWND)lp == G.status)
-            SetTextColor((HDC)wp, GetSysColor(COLOR_GRAYTEXT));
+            if ((HWND)lp == G.labels[i]) SetTextColor((HDC)wp, GetSysColor(COLOR_GRAYTEXT));
+        if ((HWND)lp == G.status) SetTextColor((HDC)wp, GetSysColor(COLOR_GRAYTEXT));
         SetBkColor((HDC)wp, GetSysColor(COLOR_BTNFACE));
         return (LRESULT)G.bar_brush;
     case WM_DRAWITEM:
@@ -796,15 +830,13 @@ static LRESULT CALLBACK wnd_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
                 G.h = hh;
                 G.seq = 0;
             }
-            if (G.frame && app_get_frame(G.app, G.frame, G.w, G.h, &G.seq))
-                InvalidateRect(G.preview, NULL, FALSE);
+            if (G.frame && app_get_frame(G.app, G.frame, G.w, G.h, &G.seq)) InvalidateRect(G.preview, NULL, FALSE);
         } else {
             tick_ui();
         }
         return 0;
     case WM_HSCROLL:
-        if ((HWND)lp == G.volume)
-            app_set_volume(G.app, (int)SendMessage(G.volume, TBM_GETPOS, 0, 0));
+        if ((HWND)lp == G.volume) app_set_volume(G.app, (int)SendMessage(G.volume, TBM_GETPOS, 0, 0));
         return 0;
     case WM_COMMAND:
         switch (LOWORD(wp)) {
@@ -812,7 +844,8 @@ static LRESULT CALLBACK wnd_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
             if (HIWORD(wp) == CBN_SELCHANGE) {
                 if (sel(G.format) == APP_FMT_H264_CUSTOM) {
                     double mbps = app_setting_int("custom_kbps", 5000) / 1000.0;
-                    if (!ask_number(h, L"Custom x264 bitrate", L"Average video bitrate in Mbit/s (0.1 to 100):", &mbps, 0.1, 100)) {
+                    if (!ask_number(h, L"Custom x264 bitrate", L"Average video bitrate in Mbit/s (0.1 to 100):", &mbps,
+                                    0.1, 100)) {
                         SendMessageW(G.format, CB_SETCURSEL, app_setting_int("format", 0), 0); /* the saved choice */
                         return 0;
                     }
@@ -842,12 +875,10 @@ static LRESULT CALLBACK wnd_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
         case ID_STOPAFTER:
             if (HIWORD(wp) == CBN_SELCHANGE) { /* a preset */
                 int i = (int)SendMessage(G.stopafter, CB_GETCURSEL, 0, 0);
-                if (i >= 0 && i < APP_STOP_AFTERS)
-                    stop_after_set(app_stop_after_minutes[i], 0);
+                if (i >= 0 && i < APP_STOP_AFTERS) stop_after_set(app_stop_after_minutes[i], 0);
             } else if (HIWORD(wp) == CBN_EDITCHANGE) { /* typing a time: counts as soon as it reads as one */
                 int mins = stop_after_typed();
-                if (mins >= 0)
-                    stop_after_set(mins, 0);
+                if (mins >= 0) stop_after_set(mins, 0);
             } else if (HIWORD(wp) == CBN_KILLFOCUS) { /* done typing: tidy the text */
                 int mins = stop_after_typed();
                 if (mins >= 0)
@@ -864,8 +895,7 @@ static LRESULT CALLBACK wnd_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
         }
         case ID_FOLDER:
         case IDM_CHOOSE_FOLDER:
-            if (!app_is_recording(G.app))
-                choose_folder();
+            if (!app_is_recording(G.app)) choose_folder();
             return 0;
         case ID_RECORD:
         case IDM_RECORD:
@@ -881,8 +911,7 @@ static LRESULT CALLBACK wnd_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
             toggle_fullscreen();
             return 0;
         case IDM_ESCAPE:
-            if (G.fullscreen)
-                toggle_fullscreen();
+            if (G.fullscreen) toggle_fullscreen();
             return 0;
         case IDM_EXIT:
             PostMessage(h, WM_CLOSE, 0, 0);
@@ -915,7 +944,7 @@ static LRESULT CALLBACK wnd_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
     case WM_CLOSE:
         if (app_is_recording(G.app) &&
             MessageBox(h, TEXT("Stop the recording and quit?"), TEXT("A recording is in progress"),
-                        MB_ICONQUESTION | MB_OKCANCEL) != IDOK)
+                       MB_ICONQUESTION | MB_OKCANCEL) != IDOK)
             return 0;
         DestroyWindow(h);
         return 0;
@@ -948,7 +977,7 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
     app_default_folder(def, sizeof(def));
     app_setting_str("folder", G.folder, sizeof(G.folder), def);
 
-    NONCLIENTMETRICS ncm = { sizeof(ncm) };
+    NONCLIENTMETRICS ncm = {sizeof(ncm)};
     SystemParametersInfo(SPI_GETNONCLIENTMETRICS, sizeof(ncm), &ncm, 0);
     G.font = CreateFontIndirect(&ncm.lfMessageFont);
     LOGFONT lf = ncm.lfMessageFont;
@@ -965,7 +994,7 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
     G.msg_font = CreateFontIndirect(&lf);
     G.bar_brush = GetSysColorBrush(COLOR_BTNFACE);
 
-    WNDCLASSEX wc = { sizeof(wc) };
+    WNDCLASSEX wc = {sizeof(wc)};
     wc.lpfnWndProc = preview_proc;
     wc.hInstance = inst;
     wc.hCursor = LoadCursor(NULL, IDC_ARROW);
@@ -982,21 +1011,18 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
     wc.lpszClassName = TEXT("FireWireRecorder");
     RegisterClassEx(&wc);
 
-    RECT r = { 0, 0, S(800), S(600 + BAR_H) };
+    RECT r = {0, 0, S(800), S(600 + BAR_H)};
     AdjustWindowRect(&r, WS_OVERLAPPEDWINDOW, TRUE);
     {
         /* short screens: stay inside the work area, clear of the taskbar */
         RECT wa;
         if (SystemParametersInfo(SPI_GETWORKAREA, 0, &wa, 0)) {
-            if (r.bottom - r.top > wa.bottom - wa.top)
-                r.bottom = r.top + (wa.bottom - wa.top);
-            if (r.right - r.left > wa.right - wa.left)
-                r.right = r.left + (wa.right - wa.left);
+            if (r.bottom - r.top > wa.bottom - wa.top) r.bottom = r.top + (wa.bottom - wa.top);
+            if (r.right - r.left > wa.right - wa.left) r.right = r.left + (wa.right - wa.left);
         }
     }
     G.wnd = CreateWindowEx(0, TEXT("FireWireRecorder"), TEXT("FireWireRecorder"), WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN,
-                            CW_USEDEFAULT, CW_USEDEFAULT, r.right - r.left, r.bottom - r.top, NULL, NULL, inst,
-                            NULL);
+                           CW_USEDEFAULT, CW_USEDEFAULT, r.right - r.left, r.bottom - r.top, NULL, NULL, inst, NULL);
     build_menu();
     build_controls();
 
@@ -1026,16 +1052,16 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
     update_enabled();
     layout();
 
-    ACCEL acc[] = { { FCONTROL | FVIRTKEY, 'R', IDM_RECORD },
-                    { FCONTROL | FVIRTKEY, 'S', IDM_SNAPSHOT },
-                    { FCONTROL | FVIRTKEY, 'E', IDM_PREVIEW },
-                    { FCONTROL | FVIRTKEY, VK_RETURN, IDM_TAPE + TAPE_PLAY },
-                    { FCONTROL | FVIRTKEY, 'P', IDM_TAPE + TAPE_PAUSE },
-                    { FCONTROL | FVIRTKEY, VK_OEM_PERIOD, IDM_TAPE + TAPE_STOP },
-                    { FCONTROL | FVIRTKEY, VK_LEFT, IDM_TAPE + TAPE_REW },
-                    { FCONTROL | FVIRTKEY, VK_RIGHT, IDM_TAPE + TAPE_FF },
-                    { FVIRTKEY, VK_F11, IDM_FULLSCREEN },
-                    { FVIRTKEY, VK_ESCAPE, IDM_ESCAPE } };
+    ACCEL acc[] = {{FCONTROL | FVIRTKEY, 'R', IDM_RECORD},
+                   {FCONTROL | FVIRTKEY, 'S', IDM_SNAPSHOT},
+                   {FCONTROL | FVIRTKEY, 'E', IDM_PREVIEW},
+                   {FCONTROL | FVIRTKEY, VK_RETURN, IDM_TAPE + TAPE_PLAY},
+                   {FCONTROL | FVIRTKEY, 'P', IDM_TAPE + TAPE_PAUSE},
+                   {FCONTROL | FVIRTKEY, VK_OEM_PERIOD, IDM_TAPE + TAPE_STOP},
+                   {FCONTROL | FVIRTKEY, VK_LEFT, IDM_TAPE + TAPE_REW},
+                   {FCONTROL | FVIRTKEY, VK_RIGHT, IDM_TAPE + TAPE_FF},
+                   {FVIRTKEY, VK_F11, IDM_FULLSCREEN},
+                   {FVIRTKEY, VK_ESCAPE, IDM_ESCAPE}};
     HACCEL accel = CreateAcceleratorTable(acc, sizeof(acc) / sizeof(acc[0]));
 
     ShowWindow(G.wnd, show);

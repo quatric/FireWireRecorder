@@ -66,8 +66,7 @@ static void *writer(void *arg)
 sink_t *sink_start(size_t capacity, sink_write_fn fn, void *ctx)
 {
     sink_t *s = calloc(1, sizeof(*s));
-    if (!s)
-        return NULL;
+    if (!s) return NULL;
     s->buf = malloc(capacity);
     if (!s->buf) {
         free(s);
@@ -90,8 +89,7 @@ sink_t *sink_start(size_t capacity, sink_write_fn fn, void *ctx)
 
 int sink_push(sink_t *s, const uint8_t *p, size_t n)
 {
-    if (!s)
-        return -1;
+    if (!s) return -1;
     int r = 0;
     pthread_mutex_lock(&s->lock);
     if (s->closing || s->failed || n > s->cap - s->count) {
@@ -111,8 +109,7 @@ int sink_push(sink_t *s, const uint8_t *p, size_t n)
 
 int sink_stop(sink_t *s, int drain)
 {
-    if (!s)
-        return -1;
+    if (!s) return -1;
     pthread_mutex_lock(&s->lock);
     s->closing = 1;
     s->drain = drain;

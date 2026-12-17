@@ -24,9 +24,9 @@ typedef struct fwdv fwdv_t;
 
 enum {
     FWDV_OK = 0,
-    FWDV_ERR_NO_DEVICE = -1,  /* nothing DV on FireWire */
-    FWDV_ERR_BUSY = -2,       /* another program has it */
-    FWDV_ERR_ACCESS = -3,     /* no permission (Linux: /dev/fw*) */
+    FWDV_ERR_NO_DEVICE = -1, /* nothing DV on FireWire */
+    FWDV_ERR_BUSY = -2,      /* another program has it */
+    FWDV_ERR_ACCESS = -3,    /* no permission (Linux: /dev/fw*) */
     FWDV_ERR_IO = -4,
     FWDV_ERR_GONE = -5,       /* unplugged or switched off */
     FWDV_ERR_UNSUPPORTED = -6 /* the device does not do that command */
@@ -51,21 +51,34 @@ void fwdv_stop(fwdv_t *d);
 int fwdv_alive(fwdv_t *d);
 
 typedef enum {
-    FWDV_PLAY, FWDV_PAUSE, FWDV_STOP, FWDV_REWIND, FWDV_FFWD,
-    FWDV_PLAY_REVERSE, FWDV_STEP_BACK, FWDV_STEP_FWD,
-    FWDV_RECORD, FWDV_RECORD_PAUSE /* record what is being sent to the camcorder (see fwdv_send_start) */
+    FWDV_PLAY,
+    FWDV_PAUSE,
+    FWDV_STOP,
+    FWDV_REWIND,
+    FWDV_FFWD,
+    FWDV_PLAY_REVERSE,
+    FWDV_STEP_BACK,
+    FWDV_STEP_FWD,
+    FWDV_RECORD,
+    FWDV_RECORD_PAUSE /* record what is being sent to the camcorder (see fwdv_send_start) */
 } fwdv_cmd_t;
 int fwdv_transport(fwdv_t *d, fwdv_cmd_t cmd);
 
 typedef enum {
-    FWDV_MODE_UNKNOWN = 0, FWDV_MODE_STOPPED, FWDV_MODE_PLAYING, FWDV_MODE_PAUSED,
-    FWDV_MODE_REWINDING, FWDV_MODE_FFWD, FWDV_MODE_REVERSE, FWDV_MODE_RECORDING,
+    FWDV_MODE_UNKNOWN = 0,
+    FWDV_MODE_STOPPED,
+    FWDV_MODE_PLAYING,
+    FWDV_MODE_PAUSED,
+    FWDV_MODE_REWINDING,
+    FWDV_MODE_FFWD,
+    FWDV_MODE_REVERSE,
+    FWDV_MODE_RECORDING,
     FWDV_MODE_CAMERA /* camera mode: a live picture, no tape */
 } fwdv_mode_t;
 
 typedef struct {
     fwdv_mode_t mode;
-    int has_tape;      /* 1, 0, or -1 if the device does not say */
+    int has_tape; /* 1, 0, or -1 if the device does not say */
     int tc_valid;
     int tc_h, tc_m, tc_s, tc_f;
 } fwdv_status_t;
@@ -123,10 +136,10 @@ void avc_parse_medium(const uint8_t *r, int n, fwdv_status_t *st);
 typedef struct {
     int pal, idx, npkt, no_syt; /* no_syt: send SYT = 0xFFFF (no time stamps) */
     uint8_t dbc, sid;           /* sid: our node number, the packets' source */
-    uint64_t cycle;       /* the bus cycle the next packet goes out in (counted from the start) */
-    double next_pt, step; /* presentation time of the next data packet, in 24.576 MHz ticks */
-    const uint8_t *frame; /* the frame being sent, or NULL (then the packets are empty) */
-    int frame_done;       /* set when the last packet of a frame was produced */
+    uint64_t cycle;             /* the bus cycle the next packet goes out in (counted from the start) */
+    double next_pt, step;       /* presentation time of the next data packet, in 24.576 MHz ticks */
+    const uint8_t *frame;       /* the frame being sent, or NULL (then the packets are empty) */
+    int frame_done;             /* set when the last packet of a frame was produced */
 } dv_tx_t;
 
 void dv_tx_init(dv_tx_t *t, int pal, uint32_t start_cycle);
