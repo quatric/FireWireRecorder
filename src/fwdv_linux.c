@@ -29,17 +29,17 @@
 #include <linux/firewire-cdev.h>
 #include <linux/firewire-constants.h>
 
-#define FCP_COMMAND 0xfffff0000b00ULL
+#define FCP_COMMAND  0xfffff0000b00ULL
 #define FCP_RESPONSE 0xfffff0000d00ULL
-#define OPCR0 0xfffff0000904ULL
+#define OPCR0        0xfffff0000904ULL
 
-#define PKTSZ 2048 /* receive slot per packet (DV: 8 CIP + 480 bytes; HDV: several 192-byte source packets) */
-#define NPKTS 1024   /* ring of slots, ~128 ms at 8000 packets/s */
-#define IRQ_EVERY 32 /* an interrupt (event) every this many packets */
+#define PKTSZ        2048 /* receive slot per packet (DV: 8 CIP + 480 bytes; HDV: several 192-byte source packets) */
+#define NPKTS        1024 /* ring of slots, ~128 ms at 8000 packets/s */
+#define IRQ_EVERY    32   /* an interrupt (event) every this many packets */
 
 struct fwdv {
     char path[32], name[128];
-    int fd;      /* AV/C and requests */
+    int fd; /* AV/C and requests */
     uint32_t generation, node_id;
     uint32_t guid_hi, guid_lo;
     pthread_mutex_t lock;
@@ -66,12 +66,16 @@ static int errno_to_fwdv(int e)
 {
     switch (e) {
     case EACCES:
-    case EPERM: return FWDV_ERR_ACCESS;
-    case EBUSY: return FWDV_ERR_BUSY;
+    case EPERM:
+        return FWDV_ERR_ACCESS;
+    case EBUSY:
+        return FWDV_ERR_BUSY;
     case ENODEV:
     case ENOENT:
-    case ENXIO: return FWDV_ERR_GONE;
-    default: return FWDV_ERR_IO;
+    case ENXIO:
+        return FWDV_ERR_GONE;
+    default:
+        return FWDV_ERR_IO;
     }
 }
 
@@ -91,8 +95,7 @@ static int get_info(int fd, uint32_t *rom, size_t romlen, struct fw_cdev_event_b
     gi.rom = (uintptr_t)rom;
     gi.rom_length = romlen;
     gi.bus_reset = (uintptr_t)br;
-    if (ioctl(fd, FW_CDEV_IOC_GET_INFO, &gi) < 0)
-        return -1;
+    if (ioctl(fd, FW_CDEV_IOC_GET_INFO, &gi) < 0) return -1;
     return (int)(gi.rom_length / 4);
 }
 
@@ -103,10 +106,8 @@ static int rom_has_avc(const uint32_t *rom, int n)
     int spec = 0, ver = 0;
     for (int i = 5; i < n && i < 256; i++) {
         uint32_t q = rom[i];
-        if (q == 0x1200a02d)
-            spec = 1;
-        if (q == 0x13010001)
-            ver = 1;
+        if (q == 0x1200a02d) spec = 1;
+        if (q == 0x13010001) ver = 1;
     }
     return spec && ver;
 }
@@ -117,10 +118,8 @@ static void sysfs_string(const char *dev, const char *attr, char *out, size_t le
     snprintf(p, sizeof(p), "/sys/bus/firewire/devices/%s/%s", dev, attr);
     out[0] = 0;
     FILE *f = fopen(p, "r");
-    if (!f)
-        return;
-    if (fgets(out, (int)len, f))
-        out[strcspn(out, "\r\n")] = 0;
+    if (!f) return;
+    if (fgets(out, (int)len, f)) out[strcspn(out, "\r\n")] = 0;
     fclose(f);
 }
 
@@ -150,8 +149,7 @@ int fwdv_open(fwdv_t **out)
                     uint32_t rom[256];
                     struct fw_cdev_event_bus_reset br;
                     int n = get_info(ro, rom, sizeof(rom), &br);
-                    if (n > 0 && br.node_id != br.local_node_id && rom_has_avc(rom, n))
-                        saw_access = 1;
+                    if (n > 0 && br.node_id != br.local_node_id && rom_has_avc(rom, n)) saw_access = 1;
                     close(ro);
                 } else {
                     saw_access = 1;
@@ -205,15 +203,17 @@ int fwdv_open(fwdv_t **out)
 
 void fwdv_close(fwdv_t *d)
 {
-    if (!d)
-        return;
+    if (!d) return;
     fwdv_stop(d);
     close(d->fd);
     pthread_mutex_destroy(&d->lock);
     free(d);
 }
 
-const char *fwdv_name(fwdv_t *d) { return d->name; }
+const char *fwdv_name(fwdv_t *d)
+{
+    return d->name;
+}
 
 int fwdv_alive(fwdv_t *d)
 {
@@ -249,27 +249,21 @@ static int wait_event(fwdv_t *d, int64_t deadline, int want_resp, int op, uint8_
     uint8_t buf[4096 + 256] __attribute__((aligned(8)));
     for (;;) {
         int left = (int)(deadline - now_ms());
-        if (left <= 0)
-            return FWDV_ERR_IO;
-        struct pollfd p = { d->fd, POLLIN, 0 };
+        if (left <= 0) return FWDV_ERR_IO;
+        struct pollfd p = {d->fd, POLLIN, 0};
         int r = poll(&p, 1, left);
         if (r < 0) {
-            if (errno == EINTR)
-                continue;
+            if (errno == EINTR) continue;
             return errno_to_fwdv(errno);
         }
-        if (r == 0)
-            continue;
-        if (p.revents & (POLLHUP | POLLERR))
-            return FWDV_ERR_GONE;
+        if (r == 0) continue;
+        if (p.revents & (POLLHUP | POLLERR)) return FWDV_ERR_GONE;
         ssize_t n = read(d->fd, buf, sizeof(buf));
         if (n < 0) {
-            if (errno == EINTR || errno == EAGAIN)
-                continue;
+            if (errno == EINTR || errno == EAGAIN) continue;
             return errno_to_fwdv(errno);
         }
-        if (n < (ssize_t)sizeof(struct fw_cdev_event_common))
-            continue;
+        if (n < (ssize_t)sizeof(struct fw_cdev_event_common)) continue;
         union fw_cdev_event *ev = (union fw_cdev_event *)buf;
         switch (ev->common.type) {
         case FW_CDEV_EVENT_BUS_RESET:
@@ -280,8 +274,7 @@ static int wait_event(fwdv_t *d, int64_t deadline, int want_resp, int op, uint8_
             if (want_resp) {
                 int l = (int)ev->response.length;
                 if (data && len) {
-                    if (l > *len)
-                        l = *len;
+                    if (l > *len) l = *len;
                     memcpy(data, ev->response.data, (size_t)l);
                     *len = l;
                 }
@@ -291,14 +284,11 @@ static int wait_event(fwdv_t *d, int64_t deadline, int want_resp, int op, uint8_
         case FW_CDEV_EVENT_REQUEST2: {
             struct fw_cdev_event_request2 *q = &ev->request2;
             answer_request(d, q->handle);
-            if (want_resp || q->offset != FCP_RESPONSE || q->length < 3 || !data)
-                break;
-            if (q->generation == d->generation && q->source_node_id != d->node_id)
-                break;
+            if (want_resp || q->offset != FCP_RESPONSE || q->length < 3 || !data) break;
+            if (q->generation == d->generation && q->source_node_id != d->node_id) break;
             const uint8_t *b = (const uint8_t *)q->data;
-            if (b[2] != (uint8_t)op)
-                break; /* a late answer to an earlier command */
-            if (b[0] == 0x0f) { /* INTERIM: the final answer follows */
+            if (b[2] != (uint8_t)op) break; /* a late answer to an earlier command */
+            if (b[0] == 0x0f) {             /* INTERIM: the final answer follows */
                 deadline = now_ms() + 3000;
                 break;
             }
@@ -310,11 +300,9 @@ static int wait_event(fwdv_t *d, int64_t deadline, int want_resp, int op, uint8_
         case FW_CDEV_EVENT_REQUEST: { /* old kernels */
             struct fw_cdev_event_request *q = &ev->request;
             answer_request(d, q->handle);
-            if (want_resp || q->offset != FCP_RESPONSE || q->length < 3 || !data)
-                break;
+            if (want_resp || q->offset != FCP_RESPONSE || q->length < 3 || !data) break;
             const uint8_t *b = (const uint8_t *)q->data;
-            if (b[2] != (uint8_t)op)
-                break;
+            if (b[2] != (uint8_t)op) break;
             if (b[0] == 0x0f) {
                 deadline = now_ms() + 3000;
                 break;
@@ -330,8 +318,7 @@ static int wait_event(fwdv_t *d, int64_t deadline, int want_resp, int op, uint8_
     }
 }
 
-static int send_request(fwdv_t *d, int tcode, uint64_t offset, const void *data, int len, uint8_t *resp,
-                        int *rlen)
+static int send_request(fwdv_t *d, int tcode, uint64_t offset, const void *data, int len, uint8_t *resp, int *rlen)
 {
     struct fw_cdev_send_request s;
     memset(&s, 0, sizeof(s));
@@ -340,15 +327,12 @@ static int send_request(fwdv_t *d, int tcode, uint64_t offset, const void *data,
     s.offset = offset;
     s.data = (uintptr_t)data;
     s.generation = d->generation;
-    if (ioctl(d->fd, FW_CDEV_IOC_SEND_REQUEST, &s) < 0)
-        return errno_to_fwdv(errno);
+    if (ioctl(d->fd, FW_CDEV_IOC_SEND_REQUEST, &s) < 0) return errno_to_fwdv(errno);
     int rc = wait_event(d, now_ms() + 1000, 1, 0, resp, rlen);
-    if (rc < 0)
-        return rc;
+    if (rc < 0) return rc;
     if (rc == RCODE_GENERATION) /* a bus reset in between: the next try uses the new one */
         return FWDV_ERR_IO;
-    if (rc == RCODE_NO_ACK || rc == RCODE_CANCELLED)
-        return FWDV_ERR_GONE;
+    if (rc == RCODE_NO_ACK || rc == RCODE_CANCELLED) return FWDV_ERR_GONE;
     return rc == RCODE_COMPLETE ? FWDV_OK : FWDV_ERR_IO;
 }
 
@@ -362,10 +346,8 @@ static int avc_raw(fwdv_t *d, const uint8_t *cmd, int n, uint8_t *resp, int *rle
     int e = FWDV_ERR_IO;
     for (int attempt = 0; attempt < 2 && e; attempt++) {
         e = send_request(d, TCODE_WRITE_BLOCK_REQUEST, FCP_COMMAND, c, padded, NULL, NULL);
-        if (!e)
-            e = wait_event(d, now_ms() + 1000, 0, cmd[2], resp, rlen);
-        if (e == FWDV_ERR_GONE)
-            break;
+        if (!e) e = wait_event(d, now_ms() + 1000, 0, cmd[2], resp, rlen);
+        if (e == FWDV_ERR_GONE) break;
     }
     pthread_mutex_unlock(&d->lock);
     if (fwdv_verbose >= 2 && !e) {
@@ -384,34 +366,29 @@ int fwdv_transport(fwdv_t *d, fwdv_cmd_t cmd)
 {
     uint8_t c[8], r[16];
     int n = avc_cmd_bytes(cmd, c), rl = sizeof(r);
-    if (!n)
-        return FWDV_ERR_UNSUPPORTED;
+    if (!n) return FWDV_ERR_UNSUPPORTED;
     int e = avc_raw(d, c, n, r, &rl);
-    if (e)
-        return e;
+    if (e) return e;
     return rl >= 1 && (r[0] == 0x09 || r[0] == 0x0f || r[0] == 0x0c) ? FWDV_OK : FWDV_ERR_UNSUPPORTED;
 }
 
 int fwdv_status(fwdv_t *d, fwdv_status_t *st)
 {
-    static const uint8_t ts[4] = { 0x01, 0x20, 0xd0, 0x7f };
-    static const uint8_t tc[8] = { 0x01, 0x20, 0x51, 0x71, 0xff, 0xff, 0xff, 0xff };
-    static const uint8_t mi[5] = { 0x01, 0x20, 0xda, 0x7f, 0x7f };
+    static const uint8_t ts[4] = {0x01, 0x20, 0xd0, 0x7f};
+    static const uint8_t tc[8] = {0x01, 0x20, 0x51, 0x71, 0xff, 0xff, 0xff, 0xff};
+    static const uint8_t mi[5] = {0x01, 0x20, 0xda, 0x7f, 0x7f};
     uint8_t r[16];
     int rl = sizeof(r), e;
     memset(st, 0, sizeof(*st));
     st->has_tape = -1;
-    if ((e = avc_raw(d, ts, 4, r, &rl)))
-        return e;
+    if ((e = avc_raw(d, ts, 4, r, &rl))) return e;
     avc_parse_transport(r, rl, st);
     if (rl >= 1 && r[0] == 0x08) /* NOT IMPLEMENTED: no tape subunit answering, a camera */
         st->mode = FWDV_MODE_CAMERA;
     rl = sizeof(r);
-    if (!avc_raw(d, mi, 5, r, &rl))
-        avc_parse_medium(r, rl, st);
+    if (!avc_raw(d, mi, 5, r, &rl)) avc_parse_medium(r, rl, st);
     rl = sizeof(r);
-    if (!avc_raw(d, tc, 8, r, &rl))
-        avc_parse_timecode(r, rl, st);
+    if (!avc_raw(d, tc, 8, r, &rl)) avc_parse_timecode(r, rl, st);
     return FWDV_OK;
 }
 
@@ -439,13 +416,11 @@ static int queue_slots(fwdv_t *d, unsigned first, unsigned count)
 {
     while (count) {
         unsigned n = count;
-        if (first + n > NPKTS)
-            n = NPKTS - first;
+        if (first + n > NPKTS) n = NPKTS - first;
         uint32_t ctl[NPKTS];
         for (unsigned i = 0; i < n; i++) {
             ctl[i] = FW_CDEV_ISO_PAYLOAD_LENGTH(PKTSZ) | FW_CDEV_ISO_HEADER_LENGTH(4);
-            if ((first + i + 1) % IRQ_EVERY == 0)
-                ctl[i] |= FW_CDEV_ISO_INTERRUPT;
+            if ((first + i + 1) % IRQ_EVERY == 0) ctl[i] |= FW_CDEV_ISO_INTERRUPT;
         }
         struct fw_cdev_queue_iso q;
         memset(&q, 0, sizeof(q));
@@ -455,10 +430,8 @@ static int queue_slots(fwdv_t *d, unsigned first, unsigned count)
         q.handle = d->handle;
         while (q.size) {
             int r = ioctl(d->ifd, FW_CDEV_IOC_QUEUE_ISO, &q);
-            if (r < 0)
-                return errno_to_fwdv(errno);
-            if (r == 0 && q.size)
-                break; /* the controller's queue is full; the rest goes next time */
+            if (r < 0) return errno_to_fwdv(errno);
+            if (r == 0 && q.size) break; /* the controller's queue is full; the rest goes next time */
         }
         first = (first + n) % NPKTS;
         count -= n;
@@ -471,18 +444,14 @@ static void *rx_thread(void *arg)
     fwdv_t *d = arg;
     uint8_t buf[sizeof(struct fw_cdev_event_iso_interrupt) + 4096] __attribute__((aligned(8)));
     while (__atomic_load_n(&d->running, __ATOMIC_ACQUIRE)) {
-        struct pollfd p = { d->ifd, POLLIN, 0 };
+        struct pollfd p = {d->ifd, POLLIN, 0};
         int r = poll(&p, 1, 100);
-        if (r <= 0)
-            continue;
-        if (p.revents & (POLLHUP | POLLERR))
-            break;
+        if (r <= 0) continue;
+        if (p.revents & (POLLHUP | POLLERR)) break;
         ssize_t n = read(d->ifd, buf, sizeof(buf));
-        if (n < (ssize_t)sizeof(struct fw_cdev_event_iso_interrupt))
-            continue;
+        if (n < (ssize_t)sizeof(struct fw_cdev_event_iso_interrupt)) continue;
         union fw_cdev_event *ev = (union fw_cdev_event *)buf;
-        if (ev->common.type != FW_CDEV_EVENT_ISO_INTERRUPT)
-            continue;
+        if (ev->common.type != FW_CDEV_EVENT_ISO_INTERRUPT) continue;
         size_t max_hdr = (size_t)n - offsetof(struct fw_cdev_event_iso_interrupt, header);
         size_t hdr_len = ev->iso_interrupt.header_length < max_hdr ? ev->iso_interrupt.header_length : max_hdr;
         unsigned count = (unsigned)(hdr_len / 4), first = d->head;
@@ -490,28 +459,24 @@ static void *rx_thread(void *arg)
             uint32_t h = ev->iso_interrupt.header[i];
             const uint8_t *hb = (const uint8_t *)&h; /* the packet header, big-endian */
             unsigned len = (unsigned)hb[0] << 8 | hb[1];
-            if (len >= 8 && len <= PKTSZ - 4)
-                dv_assemble(&d->as, d->ring + (size_t)d->head * PKTSZ, len);
+            if (len >= 8 && len <= PKTSZ - 4) dv_assemble(&d->as, d->ring + (size_t)d->head * PKTSZ, len);
             d->head = (d->head + 1) % NPKTS;
         }
-        if (queue_slots(d, first, count))
-            break;
+        if (queue_slots(d, first, count)) break;
     }
     return NULL;
 }
 
 int fwdv_start(fwdv_t *d, fwdv_frame_cb cb, void *user)
 {
-    if (d->running)
-        return FWDV_OK;
+    if (d->running) return FWDV_OK;
     memset(&d->as, 0, sizeof(d->as));
     d->as.cb = cb;
     d->as.user = user;
     d->channel = find_channel(d);
 
     d->ifd = open(d->path, O_RDWR | O_CLOEXEC);
-    if (d->ifd < 0)
-        return errno_to_fwdv(errno);
+    if (d->ifd < 0) return errno_to_fwdv(errno);
     uint32_t rom[8];
     struct fw_cdev_event_bus_reset br;
     get_info(d->ifd, rom, sizeof(rom), &br);
@@ -535,8 +500,7 @@ int fwdv_start(fwdv_t *d, fwdv_frame_cb cb, void *user)
         goto fail;
     }
     d->head = 0;
-    if ((e = queue_slots(d, 0, NPKTS)))
-        goto fail;
+    if ((e = queue_slots(d, 0, NPKTS))) goto fail;
     struct fw_cdev_start_iso s;
     memset(&s, 0, sizeof(s));
     s.cycle = -1;
@@ -556,8 +520,7 @@ int fwdv_start(fwdv_t *d, fwdv_frame_cb cb, void *user)
     return FWDV_OK;
 fail:
     logv(1, "isochronous receive: %s%d", "error ", errno);
-    if (d->ring)
-        munmap(d->ring, (size_t)NPKTS * PKTSZ);
+    if (d->ring) munmap(d->ring, (size_t)NPKTS * PKTSZ);
     d->ring = NULL;
     close(d->ifd);
     d->ifd = -1;
@@ -566,11 +529,10 @@ fail:
 
 void fwdv_stop(fwdv_t *d)
 {
-    if (!d->running)
-        return;
+    if (!d->running) return;
     __atomic_store_n(&d->running, 0, __ATOMIC_RELEASE);
     pthread_join(d->thread, NULL);
-    struct fw_cdev_stop_iso s = { d->handle };
+    struct fw_cdev_stop_iso s = {d->handle};
     ioctl(d->ifd, FW_CDEV_IOC_STOP_ISO, &s);
     munmap(d->ring, (size_t)NPKTS * PKTSZ);
     d->ring = NULL;

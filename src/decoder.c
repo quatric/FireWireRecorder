@@ -47,8 +47,7 @@ struct decoder {
 static int is_file(const char *utf8)
 {
     wchar_t w[MAX_PATH * 2];
-    if (!MultiByteToWideChar(CP_UTF8, 0, utf8, -1, w, MAX_PATH * 2))
-        return 0;
+    if (!MultiByteToWideChar(CP_UTF8, 0, utf8, -1, w, MAX_PATH * 2)) return 0;
     DWORD a = GetFileAttributesW(w);
     return a != INVALID_FILE_ATTRIBUTES && !(a & FILE_ATTRIBUTE_DIRECTORY);
 }
@@ -57,17 +56,15 @@ static int exe_dir(char *out, size_t len)
 {
     wchar_t w[MAX_PATH * 2];
     DWORD n = GetModuleFileNameW(NULL, w, MAX_PATH * 2);
-    if (!n || n >= MAX_PATH * 2)
-        return -1;
+    if (!n || n >= MAX_PATH * 2) return -1;
     wchar_t *slash = wcsrchr(w, L'\\');
-    if (slash)
-        *slash = 0;
+    if (slash) *slash = 0;
     return WideCharToMultiByte(CP_UTF8, 0, w, -1, out, (int)len, NULL, NULL) ? 0 : -1;
 }
 
-#define EXE_NAME "ffmpeg.exe"
-#define PATH_SEP ";"
-#define DIR_SEP "\\"
+#define EXE_NAME   "ffmpeg.exe"
+#define PATH_SEP   ";"
+#define DIR_SEP    "\\"
 #define EXTRA_DIRS ""
 
 /* Command line quoting that CommandLineToArgvW and the MSVC runtime undo. */
@@ -76,9 +73,11 @@ static void append_arg(wchar_t *cmd, size_t cap, const char *arg)
     wchar_t w[2048];
     MultiByteToWideChar(CP_UTF8, 0, arg, -1, w, 2048);
     size_t n = wcslen(cmd);
-#define PUT(c) do { if (n + 1 < cap) cmd[n++] = (c); } while (0)
-    if (n)
-        PUT(L' ');
+#define PUT(c)                                                                                                         \
+    do {                                                                                                               \
+        if (n + 1 < cap) cmd[n++] = (c);                                                                               \
+    } while (0)
+    if (n) PUT(L' ');
     PUT(L'"');
     for (const wchar_t *p = w;; p++) {
         size_t bs = 0;
@@ -87,13 +86,16 @@ static void append_arg(wchar_t *cmd, size_t cap, const char *arg)
             bs++;
         }
         if (!*p) {
-            for (size_t i = 0; i < bs * 2; i++) PUT(L'\\');
+            for (size_t i = 0; i < bs * 2; i++)
+                PUT(L'\\');
             break;
         }
         if (*p == L'"') {
-            for (size_t i = 0; i < bs * 2 + 1; i++) PUT(L'\\');
+            for (size_t i = 0; i < bs * 2 + 1; i++)
+                PUT(L'\\');
         } else {
-            for (size_t i = 0; i < bs; i++) PUT(L'\\');
+            for (size_t i = 0; i < bs; i++)
+                PUT(L'\\');
         }
         PUT(*p);
     }
@@ -106,7 +108,7 @@ static pthread_mutex_t g_spawn_lock = PTHREAD_MUTEX_INITIALIZER;
 
 static int spawn(decoder_t *d, const char *ffmpeg, const char *const *args, char *err, int errlen)
 {
-    SECURITY_ATTRIBUTES sa = { sizeof(sa), NULL, TRUE };
+    SECURITY_ATTRIBUTES sa = {sizeof(sa), NULL, TRUE};
     HANDLE in_r = NULL, out_w = NULL, nul;
     /* one spawn at a time, so a child never inherits another child's pipe ends */
     pthread_mutex_lock(&g_spawn_lock);
@@ -139,8 +141,7 @@ static int spawn(decoder_t *d, const char *ffmpeg, const char *const *args, char
     DWORD e = GetLastError();
     CloseHandle(in_r);
     CloseHandle(out_w);
-    if (nul != INVALID_HANDLE_VALUE)
-        CloseHandle(nul);
+    if (nul != INVALID_HANDLE_VALUE) CloseHandle(nul);
     pthread_mutex_unlock(&g_spawn_lock);
     if (!ok) {
         snprintf(err, (size_t)errlen, "cannot start %s (error %lu)", ffmpeg, e);
@@ -158,8 +159,7 @@ static int write_in(void *ctx, const uint8_t *p, size_t n)
     decoder_t *d = ctx;
     while (n) {
         DWORD w = 0;
-        if (!WriteFile(d->in, p, n > (1u << 20) ? (1u << 20) : (DWORD)n, &w, NULL))
-            return -1;
+        if (!WriteFile(d->in, p, n > (1u << 20) ? (1u << 20) : (DWORD)n, &w, NULL)) return -1;
         p += w;
         n -= w;
     }
@@ -169,8 +169,7 @@ static int write_in(void *ctx, const uint8_t *p, size_t n)
 static long read_out(decoder_t *d, uint8_t *p, size_t n)
 {
     DWORD got = 0;
-    if (!ReadFile(d->out, p, (DWORD)n, &got, NULL))
-        return -1;
+    if (!ReadFile(d->out, p, (DWORD)n, &got, NULL)) return -1;
     return (long)got;
 }
 
@@ -182,7 +181,10 @@ static void close_in(decoder_t *d)
     }
 }
 
-static void kill_child(decoder_t *d) { TerminateProcess(d->proc, 1); }
+static void kill_child(decoder_t *d)
+{
+    TerminateProcess(d->proc, 1);
+}
 
 static int end_child(decoder_t *d)
 {
@@ -193,37 +195,40 @@ static int end_child(decoder_t *d)
     return code == 0 ? 0 : -1;
 }
 
-static void close_out(decoder_t *d) { CloseHandle(d->out); }
+static void close_out(decoder_t *d)
+{
+    CloseHandle(d->out);
+}
 
 #else /* POSIX */
 
-static int is_file(const char *path) { return access(path, X_OK) == 0; }
+static int is_file(const char *path)
+{
+    return access(path, X_OK) == 0;
+}
 
 static int exe_dir(char *out, size_t len)
 {
     char buf[4096];
 #ifdef __APPLE__
     uint32_t n = sizeof(buf);
-    if (_NSGetExecutablePath(buf, &n))
-        return -1;
+    if (_NSGetExecutablePath(buf, &n)) return -1;
 #elif defined(__linux__)
     ssize_t n = readlink("/proc/self/exe", buf, sizeof(buf) - 1);
-    if (n <= 0)
-        return -1;
+    if (n <= 0) return -1;
     buf[n] = 0;
 #else
     return -1;
 #endif
     char *slash = strrchr(buf, '/');
-    if (slash)
-        *slash = 0;
+    if (slash) *slash = 0;
     snprintf(out, len, "%s", buf);
     return 0;
 }
 
-#define EXE_NAME "ffmpeg"
-#define PATH_SEP ":"
-#define DIR_SEP "/"
+#define EXE_NAME   "ffmpeg"
+#define PATH_SEP   ":"
+#define DIR_SEP    "/"
 /* GUI apps get a minimal PATH, so also try the usual Homebrew/MacPorts places */
 #define EXTRA_DIRS ":/opt/homebrew/bin:/usr/local/bin:/opt/local/bin:/usr/bin"
 
@@ -265,8 +270,7 @@ static int spawn(decoder_t *d, const char *ffmpeg, const char *const *args, char
         int nul = open("/dev/null", O_WRONLY);
         dup2(ip[0], 0);
         dup2(op[1], 1);
-        if (nul >= 0)
-            dup2(nul, 2);
+        if (nul >= 0) dup2(nul, 2);
         execv(ffmpeg, (char *const *)argv);
         _exit(127);
     }
@@ -304,8 +308,7 @@ static int write_in(void *ctx, const uint8_t *p, size_t n)
     while (n) {
         ssize_t w = write(d->in, p, n);
         if (w < 0) {
-            if (errno == EINTR)
-                continue;
+            if (errno == EINTR) continue;
             return -1;
         }
         p += w;
@@ -318,8 +321,7 @@ static long read_out(decoder_t *d, uint8_t *p, size_t n)
 {
     for (;;) {
         ssize_t r = read(d->out, p, n);
-        if (r < 0 && errno == EINTR)
-            continue;
+        if (r < 0 && errno == EINTR) continue;
         return (long)r;
     }
 }
@@ -332,7 +334,10 @@ static void close_in(decoder_t *d)
     }
 }
 
-static void kill_child(decoder_t *d) { kill(d->pid, SIGKILL); }
+static void kill_child(decoder_t *d)
+{
+    kill(d->pid, SIGKILL);
+}
 
 static int end_child(decoder_t *d)
 {
@@ -342,7 +347,10 @@ static int end_child(decoder_t *d)
     return WIFEXITED(status) && WEXITSTATUS(status) == 0 ? 0 : -1;
 }
 
-static void close_out(decoder_t *d) { close(d->out); }
+static void close_out(decoder_t *d)
+{
+    close(d->out);
+}
 
 #endif
 
@@ -356,16 +364,14 @@ static const char *find_ffmpeg(char *found, size_t foundlen)
     char dir[4096];
     if (exe_dir(dir, sizeof(dir)) == 0) {
         snprintf(found, foundlen, "%s" DIR_SEP EXE_NAME, dir);
-        if (is_file(found))
-            return found;
+        if (is_file(found)) return found;
     }
     const char *path = getenv("PATH");
     char buf[8192];
     snprintf(buf, sizeof(buf), "%s" EXTRA_DIRS, path ? path : "");
     for (char *save = NULL, *d = strtok_r(buf, PATH_SEP, &save); d; d = strtok_r(NULL, PATH_SEP, &save)) {
         snprintf(found, foundlen, "%s" DIR_SEP EXE_NAME, d);
-        if (is_file(found))
-            return found;
+        if (is_file(found)) return found;
     }
     return NULL;
 }
@@ -383,8 +389,7 @@ static void *reader(void *arg)
     uint8_t *buf = malloc(cap);
     while (buf) {
         long r = read_out(d, buf + have, cap - have);
-        if (r <= 0)
-            break;
+        if (r <= 0) break;
         have += (size_t)r;
         if (!d->chunk || have == cap) {
             d->cb(buf, have, d->user);
@@ -400,7 +405,10 @@ decoder_t *dec_start(const char *const *args, size_t chunk, dec_out_cb cb, void 
     return dec_start_queue(args, chunk, cb, user, IN_QUEUE, err, errlen);
 }
 
-static void discard(const uint8_t *data, size_t len, void *user) { (void)data, (void)len, (void)user; }
+static void discard(const uint8_t *data, size_t len, void *user)
+{
+    (void)data, (void)len, (void)user;
+}
 
 decoder_t *dec_start_queue(const char *const *args, size_t chunk, dec_out_cb cb, void *user, size_t queue, char *err,
                            int errlen)
@@ -420,8 +428,7 @@ decoder_t *dec_start_queue(const char *const *args, size_t chunk, dec_out_cb cb,
         return NULL;
     }
     decoder_t *d = calloc(1, sizeof(*d));
-    if (!d)
-        return NULL;
+    if (!d) return NULL;
     d->chunk = chunk;
     d->cb = cb ? cb : discard;
     d->user = user;
@@ -443,14 +450,19 @@ decoder_t *dec_start_queue(const char *const *args, size_t chunk, dec_out_cb cb,
     return d;
 }
 
-int dec_feed(decoder_t *d, const uint8_t *data, size_t len) { return d ? sink_push(d->feed, data, len) : -1; }
+int dec_feed(decoder_t *d, const uint8_t *data, size_t len)
+{
+    return d ? sink_push(d->feed, data, len) : -1;
+}
 
-uint64_t dec_dropped(decoder_t *d) { return d ? sink_dropped(d->feed) : 0; }
+uint64_t dec_dropped(decoder_t *d)
+{
+    return d ? sink_dropped(d->feed) : 0;
+}
 
 int dec_finish(decoder_t *d)
 {
-    if (!d)
-        return -1;
+    if (!d) return -1;
     int ok = sink_stop(d->feed, 1) == 0; /* everything queued goes in first */
     close_in(d);                         /* end of input: ffmpeg finishes the file and exits */
     ok &= end_child(d) == 0;
@@ -462,14 +474,12 @@ int dec_finish(decoder_t *d)
 
 void dec_abort(decoder_t *d)
 {
-    if (d)
-        kill_child(d);
+    if (d) kill_child(d);
 }
 
 void dec_stop(decoder_t *d)
 {
-    if (!d)
-        return;
+    if (!d) return;
     /* a decoder has nothing worth finishing: end it at once, which also
      * unblocks a feed write or a read that is waiting on it */
     kill_child(d);

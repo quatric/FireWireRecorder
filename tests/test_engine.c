@@ -14,8 +14,7 @@
 static int mono_clock(struct timespec *ts)
 {
     static mach_timebase_info_data_t tb;
-    if (!tb.denom)
-        mach_timebase_info(&tb);
+    if (!tb.denom) mach_timebase_info(&tb);
     uint64_t ns = mach_absolute_time() * tb.numer / tb.denom;
     ts->tv_sec = (time_t)(ns / 1000000000u);
     ts->tv_nsec = (long)(ns % 1000000000u);
@@ -40,8 +39,7 @@ static int test_rec_datetime(void)
     static uint8_t f[DV_FRAME_525];
     dv_recdate_t d;
     memset(f, 0xff, sizeof(f));
-    if (dv_rec_datetime(f, sizeof(f), &d))
-        return fprintf(stderr, "rec date: found one in an empty frame\n"), 1;
+    if (dv_rec_datetime(f, sizeof(f), &d)) return fprintf(stderr, "rec date: found one in an empty frame\n"), 1;
     for (int s = 0; s < 10; s++)
         for (int b = 0; b < 150; b++)
             f[(s * 150 + b) * 80] = (uint8_t)(b == 0 ? 0x1f : b < 3 ? 0x3f : b < 6 ? 0x5f : 0x9f); /* SCT */
@@ -50,23 +48,22 @@ static int test_rec_datetime(void)
     memcpy(ssyb2, "\x63\xff\x05\x30\x21", 5); /* 21:30:05 */
     if (!dv_rec_datetime(f, sizeof(f), &d) || d.year != 1998 || d.month != 12 || d.day != 9 || !d.has_time ||
         d.hour != 21 || d.min != 30 || d.sec != 5)
-        return fprintf(stderr, "rec date (subcode): %d-%d-%d %d %d:%d:%d\n", d.year, d.month, d.day, d.has_time,
-                       d.hour, d.min, d.sec), 1;
+        return fprintf(stderr, "rec date (subcode): %d-%d-%d %d %d:%d:%d\n", d.year, d.month, d.day, d.has_time, d.hour,
+                       d.min, d.sec),
+               1;
     uint8_t *vaux = f + (3 * 150 + 4) * 80 + 3 + 6 * 5; /* sequence 3, VAUX block 2, pack 6 */
-    memcpy(vaux, "\x62\xe5\xd4\xe7\x03", 5);      /* 14 Jul 2003 (the top bits of each byte are flags) */
-    memcpy(vaux + 5, "\x63\xc0\x07\x42\x15", 5);  /* 15:42:07 */
+    memcpy(vaux, "\x62\xe5\xd4\xe7\x03", 5);            /* 14 Jul 2003 (the top bits of each byte are flags) */
+    memcpy(vaux + 5, "\x63\xc0\x07\x42\x15", 5);        /* 15:42:07 */
     if (!dv_rec_datetime(f, sizeof(f), &d) || d.year != 2003 || d.month != 7 || d.day != 14 || d.hour != 15 ||
         d.min != 42 || d.sec != 7)
-        return fprintf(stderr, "rec date (VAUX): %d-%d-%d %d:%d:%d\n", d.year, d.month, d.day, d.hour, d.min,
-                       d.sec), 1;
+        return fprintf(stderr, "rec date (VAUX): %d-%d-%d %d:%d:%d\n", d.year, d.month, d.day, d.hour, d.min, d.sec), 1;
     fprintf(stderr, "rec date: ok\n");
     return 0;
 }
 
 int main(int argc, char **argv)
 {
-    if (test_rec_datetime())
-        return 1;
+    if (test_rec_datetime()) return 1;
     const char *dir = argc > 1 ? argv[1] : ".";
     struct timespec t0, t;
     clock_gettime(CLOCK_MONOTONIC, &t0);
@@ -96,31 +93,26 @@ int main(int argc, char **argv)
                 first = now;
             else if (now - last > 0.050) {
                 hitches++;
-                if (getenv("GAPS"))
-                    fprintf(stderr, "gap %.0f ms at %.2f s\n", (now - last) * 1000, now);
+                if (getenv("GAPS")) fprintf(stderr, "gap %.0f ms at %.2f s\n", (now - last) * 1000, now);
             }
-            if (last >= 0 && now - last > worst)
-                worst = now - last;
+            if (last >= 0 && now - last > worst) worst = now - last;
             last = now;
             frames++;
-            if (frames == 2)
-                shown = now;
-            if (frames >= 2)
-                shown_frames++;
+            if (frames == 2) shown = now;
+            if (frames >= 2) shown_frames++;
         }
         /* poll on a steady 60 Hz grid, as a display link would */
         clock_gettime(CLOCK_MONOTONIC, &t);
         double el = (t.tv_sec - t0.tv_sec) + (t.tv_nsec - t0.tv_nsec) / 1e9;
         double next = poll0 + (i + 1) / 60.0;
-        if (next > el)
-            usleep((useconds_t)((next - el) * 1e6));
+        if (next > el) usleep((useconds_t)((next - el) * 1e6));
     }
-    printf("preview: picture %.2f s after start, then %.2f frames/s, %d gaps over 50 ms (worst %.0f ms incl. the wait for the first picture)\n",
-           shown, (shown_frames - 1) / (last - shown), hitches, worst * 1000);
+    printf(
+        "preview: picture %.2f s after start, then %.2f frames/s, %d gaps over 50 ms (worst %.0f ms incl. the wait for the first picture)\n",
+        shown, (shown_frames - 1) / (last - shown), hitches, worst * 1000);
     double db[2];
     app_peaks(a, db);
-    printf("frame %dx%d, %d frames, aspect %.3f, peaks %.1f/%.1f dBFS\n", w, h, frames, app_aspect(a),
-           db[0], db[1]);
+    printf("frame %dx%d, %d frames, aspect %.3f, peaks %.1f/%.1f dBFS\n", w, h, frames, app_aspect(a), db[0], db[1]);
     char path[1100], err[300];
     if (app_snapshot(a, dir, path, sizeof(path), err, sizeof(err)))
         fprintf(stderr, "FAIL snapshot: %s\n", err);

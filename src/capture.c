@@ -25,7 +25,11 @@
 #endif
 
 static volatile int g_stop;
-static void on_signal(int sig) { (void)sig; g_stop = 1; }
+static void on_signal(int sig)
+{
+    (void)sig;
+    g_stop = 1;
+}
 
 static FILE *g_out;
 static volatile int g_write_error;
@@ -36,8 +40,7 @@ static volatile long g_ts_bytes;
 static void on_frame(const uint8_t *frame, size_t len, void *user)
 {
     (void)user;
-    if (g_out && !g_write_error && fwrite(frame, 1, len, g_out) != len)
-        g_write_error = 1;
+    if (g_out && !g_write_error && fwrite(frame, 1, len, g_out) != len) g_write_error = 1;
     g_frames++;
     g_last_frame = time(NULL);
 }
@@ -46,8 +49,7 @@ static void on_frame(const uint8_t *frame, size_t len, void *user)
 static void on_ts(const uint8_t *ts, size_t len, void *user)
 {
     (void)user;
-    if (g_out && !g_write_error && fwrite(ts, 1, len, g_out) != len)
-        g_write_error = 1;
+    if (g_out && !g_write_error && fwrite(ts, 1, len, g_out) != len) g_write_error = 1;
     g_ts_bytes += (long)len;
     g_frames++;
     g_last_frame = time(NULL);
@@ -70,8 +72,9 @@ static void usage(const char *argv0)
 
 static const char *mode_name(fwdv_mode_t m)
 {
-    static const char *const n[] = { "unknown", "stopped", "playing", "paused", "rewinding",
-                                      "fast forwarding", "playing in reverse", "recording", "camera" };
+    static const char *const n[] = {
+        "unknown",   "stopped", "playing", "paused", "rewinding", "fast forwarding", "playing in reverse",
+        "recording", "camera"};
     return (unsigned)m < sizeof(n) / sizeof(n[0]) ? n[m] : "unknown";
 }
 
@@ -83,12 +86,12 @@ int main(int argc, char **argv)
 {
     crash_report_init();
     static const struct option longopts[] = {
-        { "output", required_argument, 0, 'o' }, { "time", required_argument, 0, 't' },
-        { "play", no_argument, 0, OPT_PLAY },    { "until-stop", no_argument, 0, OPT_UNTIL },
-        { "stop", no_argument, 0, OPT_STOP },    { "pause", no_argument, 0, OPT_PAUSE },
-        { "rewind", no_argument, 0, OPT_REW },   { "ffwd", no_argument, 0, OPT_FF },
-        { "info", no_argument, 0, OPT_INFO },    { "verbose", no_argument, 0, 'v' },
-        { "help", no_argument, 0, 'h' },         { 0, 0, 0, 0 },
+        {"output", required_argument, 0, 'o'}, {"time", required_argument, 0, 't'},
+        {"play", no_argument, 0, OPT_PLAY},    {"until-stop", no_argument, 0, OPT_UNTIL},
+        {"stop", no_argument, 0, OPT_STOP},    {"pause", no_argument, 0, OPT_PAUSE},
+        {"rewind", no_argument, 0, OPT_REW},   {"ffwd", no_argument, 0, OPT_FF},
+        {"info", no_argument, 0, OPT_INFO},    {"verbose", no_argument, 0, 'v'},
+        {"help", no_argument, 0, 'h'},         {0, 0, 0, 0},
     };
     const char *outpath = NULL;
     double seconds = 0;
@@ -96,18 +99,42 @@ int main(int argc, char **argv)
     int cmd = -1;
     while ((c = getopt_long(argc, argv, "o:t:vh", longopts, NULL)) != -1) {
         switch (c) {
-        case 'o': outpath = optarg; break;
-        case 't': seconds = atof(optarg); break;
-        case OPT_PLAY: play = 1; break;
-        case OPT_UNTIL: until = 1; break;
-        case OPT_STOP: cmd = FWDV_STOP; break;
-        case OPT_PAUSE: cmd = FWDV_PAUSE; break;
-        case OPT_REW: cmd = FWDV_REWIND; break;
-        case OPT_FF: cmd = FWDV_FFWD; break;
-        case OPT_INFO: info = 1; break;
-        case 'v': verbose++; break;
-        case 'h': usage(argv[0]); return 0;
-        default: usage(argv[0]); return 2;
+        case 'o':
+            outpath = optarg;
+            break;
+        case 't':
+            seconds = atof(optarg);
+            break;
+        case OPT_PLAY:
+            play = 1;
+            break;
+        case OPT_UNTIL:
+            until = 1;
+            break;
+        case OPT_STOP:
+            cmd = FWDV_STOP;
+            break;
+        case OPT_PAUSE:
+            cmd = FWDV_PAUSE;
+            break;
+        case OPT_REW:
+            cmd = FWDV_REWIND;
+            break;
+        case OPT_FF:
+            cmd = FWDV_FFWD;
+            break;
+        case OPT_INFO:
+            info = 1;
+            break;
+        case 'v':
+            verbose++;
+            break;
+        case 'h':
+            usage(argv[0]);
+            return 0;
+        default:
+            usage(argv[0]);
+            return 2;
         }
     }
     fwdv_set_verbose(verbose);
@@ -124,9 +151,10 @@ int main(int argc, char **argv)
     if (info || (!outpath && cmd < 0 && !play)) {
         if (fwdv_status(d, &st) == 0) {
             fprintf(stderr, "tape: %s, %s", mode_name(st.mode),
-                    st.has_tape < 0 ? "cassette unknown" : st.has_tape ? "cassette in" : "no cassette");
-            if (st.tc_valid)
-                fprintf(stderr, ", timecode %02d:%02d:%02d.%02d", st.tc_h, st.tc_m, st.tc_s, st.tc_f);
+                    st.has_tape < 0 ? "cassette unknown"
+                    : st.has_tape   ? "cassette in"
+                                    : "no cassette");
+            if (st.tc_valid) fprintf(stderr, ", timecode %02d:%02d:%02d.%02d", st.tc_h, st.tc_m, st.tc_s, st.tc_f);
             fprintf(stderr, "\n");
         }
         fwdv_close(d);
@@ -134,16 +162,14 @@ int main(int argc, char **argv)
     }
     if (cmd >= 0) {
         r = fwdv_transport(d, (fwdv_cmd_t)cmd);
-        if (r)
-            fprintf(stderr, "fwdv-capture: %s\n", fwdv_strerror(r));
+        if (r) fprintf(stderr, "fwdv-capture: %s\n", fwdv_strerror(r));
         if (!outpath) {
             fwdv_close(d);
             return r ? 1 : 0;
         }
     }
     if (!outpath) {
-        if (play && (r = fwdv_transport(d, FWDV_PLAY)))
-            fprintf(stderr, "fwdv-capture: %s\n", fwdv_strerror(r));
+        if (play && (r = fwdv_transport(d, FWDV_PLAY))) fprintf(stderr, "fwdv-capture: %s\n", fwdv_strerror(r));
         fwdv_close(d);
         return r ? 1 : 0;
     }
@@ -165,12 +191,10 @@ int main(int argc, char **argv)
     if ((r = fwdv_start(d, on_frame, NULL))) {
         fprintf(stderr, "fwdv-capture: cannot receive: %s\n", fwdv_strerror(r));
         fwdv_close(d);
-        if (g_out != stdout)
-            fclose(g_out);
+        if (g_out != stdout) fclose(g_out);
         return 1;
     }
-    if (play && (r = fwdv_transport(d, FWDV_PLAY)))
-        fprintf(stderr, "fwdv-capture: play: %s\n", fwdv_strerror(r));
+    if (play && (r = fwdv_transport(d, FWDV_PLAY))) fprintf(stderr, "fwdv-capture: play: %s\n", fwdv_strerror(r));
 
     time_t t0 = time(NULL);
     g_last_frame = t0;
@@ -178,18 +202,14 @@ int main(int argc, char **argv)
     while (!g_stop && !g_write_error) {
         sleep_ms(500);
         time_t now = time(NULL);
-        if (!g_frames)
-            t0 = now; /* the tape takes a moment to start: count from the first frame */
-        if (seconds > 0 && g_frames && difftime(now, t0) >= seconds)
-            break;
+        if (!g_frames) t0 = now; /* the tape takes a moment to start: count from the first frame */
+        if (seconds > 0 && g_frames && difftime(now, t0) >= seconds) break;
         if (until) {
-            if (fwdv_status(d, &st) == 0 && g_frames &&
-                (st.mode == FWDV_MODE_STOPPED || st.mode == FWDV_MODE_PAUSED))
+            if (fwdv_status(d, &st) == 0 && g_frames && (st.mode == FWDV_MODE_STOPPED || st.mode == FWDV_MODE_PAUSED))
                 stopped_polls++;
             else
                 stopped_polls = 0;
-            if (stopped_polls >= 4 || (g_frames && difftime(now, g_last_frame) >= 5))
-                break;
+            if (stopped_polls >= 4 || (g_frames && difftime(now, g_last_frame) >= 5)) break;
         }
         if (!fwdv_alive(d)) {
             fprintf(stderr, "\nfwdv-capture: %s\n", fwdv_strerror(FWDV_ERR_GONE));
@@ -203,19 +223,16 @@ int main(int argc, char **argv)
     if (play) {
         /* a deck still threading the tape can let a stop go by: check, and send it again */
         for (int i = 0; i < 6; i++) {
-            if (i % 2 == 0)
-                fwdv_transport(d, FWDV_STOP);
+            if (i % 2 == 0) fwdv_transport(d, FWDV_STOP);
             sleep_ms(500);
-            if (fwdv_status(d, &st) == 0 && st.mode != FWDV_MODE_PLAYING && st.mode != FWDV_MODE_PAUSED)
-                break;
+            if (fwdv_status(d, &st) == 0 && st.mode != FWDV_MODE_PLAYING && st.mode != FWDV_MODE_PAUSED) break;
         }
     }
     fwdv_close(d);
-    if (g_out != stdout && fclose(g_out))
-        g_write_error = 1;
+    if (g_out != stdout && fclose(g_out)) g_write_error = 1;
     if (g_ts_bytes)
         fprintf(stderr, "\nfwdv-capture: HDV, %.1f MB%s\n", g_ts_bytes / 1e6, g_write_error ? ", write error" : "");
     else
-    fprintf(stderr, "\nfwdv-capture: %ld frames%s\n", g_frames, g_write_error ? ", write error" : "");
+        fprintf(stderr, "\nfwdv-capture: %ld frames%s\n", g_frames, g_write_error ? ", write error" : "");
     return g_write_error ? 1 : 0;
 }

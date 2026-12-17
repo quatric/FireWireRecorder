@@ -23,9 +23,30 @@ decoder_t *dec_start_queue(const char *const *args, size_t chunk, dec_out_cb cb,
     return none(err, errlen);
 }
 
-int dec_feed(decoder_t *d, const uint8_t *data, size_t len) { (void)d, (void)data, (void)len; return -1; }
-uint64_t dec_dropped(decoder_t *d) { (void)d; return 0; }
-int dec_finish(decoder_t *d) { (void)d; return 0; }
-void dec_abort(decoder_t *d) { (void)d; }
-void dec_stop(decoder_t *d) { (void)d; }
-const char *dec_find_ffmpeg(void) { return NULL; }
+int dec_feed(decoder_t *d, const uint8_t *data, size_t len)
+{
+    (void)d, (void)data, (void)len;
+    return -1;
+}
+uint64_t dec_dropped(decoder_t *d)
+{
+    (void)d;
+    return 0;
+}
+int dec_finish(decoder_t *d)
+{
+    (void)d;
+    return 0;
+}
+void dec_abort(decoder_t *d)
+{
+    (void)d;
+}
+void dec_stop(decoder_t *d)
+{
+    (void)d;
+}
+const char *dec_find_ffmpeg(void)
+{
+    return NULL;
+}
