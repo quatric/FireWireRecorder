@@ -15,6 +15,7 @@
 #import <CoreVideo/CoreVideo.h>
 
 #include "app_core.h"
+#include "upscale.h"
 #include "updater.h"
 
 /* ---- AudioComponent / AudioUnit calls, looked up at run time ----
@@ -472,6 +473,7 @@ static const fwdv_cmd_t tape_cmds[TAPE_BUTTONS] = { FWDV_REWIND, FWDV_PLAY, FWDV
     NSButton *_tape[TAPE_BUTTONS];
     NSTextField *_timecodeLabel, *_dateLabel, *_tapeLabel;
     NSPopUpButton *_formatPopup;
+    NSPopUpButton *_sizePopup;
     NSComboBox *_stopAfterPopup;
     NSSlider *_volumeSlider;
     NSButton *_autoStopCheck, *_previewCheck, *_monitorCheck, *_recordButton, *_folderButton;
@@ -638,11 +640,18 @@ static const fwdv_cmd_t tape_cmds[TAPE_BUTTONS] = { FWDV_REWIND, FWDV_PLAY, FWDV
     limit_size(_folderButton, 0, 200, 0);
     [self updateFolderButton];
 
+    _sizePopup = [NSPopUpButton new];
+    [self fillSizePopup];
+    _sizePopup.target = self;
+    _sizePopup.action = @selector(sizeChanged:);
+    _sizePopup.toolTip = @"H.264 only: record at this size instead of the tape's.";
+
     Box *row2 = stack(@[
-        [self label:@"Format"], _formatPopup, _autoStopCheck, _previewCheck, [self label:@"Save to"], _folderButton
+        [self label:@"Format"], _formatPopup, [self label:@"Size"], _sizePopup, _autoStopCheck, _previewCheck, [self label:@"Save to"], _folderButton
     ]);
     row2.spacing = 8;
     [row2 setGap:16 afterView:_formatPopup];
+    [row2 setGap:16 afterView:_sizePopup];
     [row2 setGap:16 afterView:_autoStopCheck];
     [row2 setGap:16 afterView:_previewCheck];
 
@@ -841,6 +850,50 @@ static const fwdv_cmd_t tape_cmds[TAPE_BUTTONS] = { FWDV_REWIND, FWDV_PLAY, FWDV
     });
 }
 
+/* The upscaling choices; only H.264 has them. */
+- (void)fillSizePopup
+{
+    NSString *spec = [NSUserDefaults.standardUserDefaults stringForKey:@"upscale"] ?: @"";
+    int choice = upscale_choice(spec.UTF8String);
+    [_sizePopup removeAllItems];
+    for (int i = 0; i < UPSCALE_CHOICES; i++)
+        [_sizePopup addItemWithTitle:@(upscale_choice_names[i])];
+    if (choice == UPSCALE_CUSTOM)
+        [_sizePopup itemAtIndex:choice].title = [NSString stringWithFormat:@"Custom (%@)...", spec];
+    [_sizePopup selectItemAtIndex:choice];
+    _sizePopup.enabled = (_formatPopup.indexOfSelectedItem == APP_FMT_H264 ||
+                          _formatPopup.indexOfSelectedItem == APP_FMT_H264_CUSTOM) && !app_is_recording(g_app);
+    [_bar refit];
+}
+
+- (void)sizeChanged:(id)sender
+{
+    NSUserDefaults *ud = NSUserDefaults.standardUserDefaults;
+    NSInteger choice = _sizePopup.indexOfSelectedItem;
+    if (choice != UPSCALE_CUSTOM) {
+        [ud setObject:@(upscale_choice_specs[choice]) forKey:@"upscale"];
+    } else {
+        NSAlert *a = [NSAlert new];
+        a.messageText = @"Custom recording size";
+        a.informativeText = @"WIDTHxHEIGHT, from 160x120 to 7680x4320. Black bars fill what the picture does not.";
+        NSTextField *f = [[NSTextField alloc] initWithFrame:NSMakeRect(0, 0, 160, 24)];
+        NSString *old = [ud stringForKey:@"upscale"] ?: @"";
+        f.stringValue = upscale_choice(old.UTF8String) == UPSCALE_CUSTOM ? old : @"1280x960";
+        a.accessoryView = f;
+        [a addButtonWithTitle:@"OK"];
+        [a addButtonWithTitle:@"Cancel"];
+        a.window.initialFirstResponder = f;
+        if ([a runModal] == NSAlertFirstButtonReturn) {
+            upscale_t u;
+            if (upscale_parse(f.stringValue.UTF8String, 4, 3, &u) == 1)
+                [ud setObject:f.stringValue forKey:@"upscale"];
+            else
+                NSBeep();
+        }
+    }
+    [self fillSizePopup];
+}
+
 - (void)formatChanged:(id)sender
 {
     if (_formatPopup.indexOfSelectedItem == APP_FMT_H264_CUSTOM) {
@@ -859,6 +912,7 @@ static const fwdv_cmd_t tape_cmds[TAPE_BUTTONS] = { FWDV_REWIND, FWDV_PLAY, FWDV
             [_formatPopup selectItemAtIndex:[NSUserDefaults.standardUserDefaults integerForKey:@"format"]];
     }
     [NSUserDefaults.standardUserDefaults setInteger:_formatPopup.indexOfSelectedItem forKey:@"format"];
+    [self fillSizePopup];
 }
 
 - (void)autoStopChanged:(id)sender
@@ -1001,7 +1055,7 @@ static const fwdv_cmd_t tape_cmds[TAPE_BUTTONS] = { FWDV_REWIND, FWDV_PLAY, FWDV
     _recordButton.title = @"Stop";
     [_bar refit];
     set_symbol(_recordButton, @"stop.circle.fill", nil);
-    _formatPopup.enabled = _folderButton.enabled = NO;
+    _formatPopup.enabled = _folderButton.enabled = _sizePopup.enabled = NO;
     _preview.badge.hidden = NO;
 }
 
@@ -1031,6 +1085,7 @@ static void rec_done(void *user, int ok, const char *path)
     [_bar refit];
     set_symbol(_recordButton, @"record.circle", nil);
     _formatPopup.enabled = _folderButton.enabled = YES;
+    [self fillSizePopup];
     _preview.badge.hidden = YES;
     if (ok && path.length > 0) {
         _savedMessage = [@"Saved " stringByAppendingString:path.lastPathComponent];

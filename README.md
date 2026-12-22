@@ -63,6 +63,13 @@ device nodes are usually only accessible to root or the `video` group:
 sudo usermod -aG video $USER    # then log in again
 ```
 
+## Upscaling
+
+H.264 recordings can be made at 720p, 1080p, 4K or a custom WIDTHxHEIGHT: the Size list in the Mac window,
+**File ▸ Upscale H.264 Recordings** on Windows and older Macs, or the Size button on Linux. A preset follows the
+picture's shape; a custom size gets black bars where the shape differs. 4K needs a fast computer. On Linux, type a
+custom size into `settings.ini` as `upscale=1280x960`.
+
 ## Use
 
 The app needs no setup: start it with the camcorder connected and switched to VCR/PLAY. Keyboard

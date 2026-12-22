@@ -65,6 +65,9 @@ app: $(BUILD)/firewirerecorder-app resources/Info.plist resources/AppIcon.icns $
 	codesign --force --sign - "$(APP)"
 
 # engine test without a device: plays a raw DV file through it
+$(BUILD)/test_upscale: tests/test_upscale.c src/upscale.h | $(BUILD)
+	$(CC) $(CFLAGS) -o $@ tests/test_upscale.c
+
 $(BUILD)/test_engine: tests/test_engine.c $(ENGINE)
 	$(CC) $(CFLAGS) $^ $(SYSLIBS) -o $@
 
@@ -79,7 +82,8 @@ $(BUILD)/test_crashreport: tests/test_crashreport.c src/crashreport.h | $(BUILD)
 	$(CC) $(CFLAGS) $< -o $@
 test-crashreport: $(BUILD)/test_crashreport
 	$(BUILD)/test_crashreport
-test: $(BUILD)/test_engine $(BUILD)/test_updater $(BUILD)/sample.dv
+test: $(BUILD)/test_engine $(BUILD)/test_updater $(BUILD)/sample.dv $(BUILD)/test_upscale
+	$(BUILD)/test_upscale
 	$(BUILD)/test_updater
 	mkdir -p $(BUILD)/test-out
 	FWDV_FFMPEG=$${FWDV_FFMPEG:-$(CURDIR)/$(FFMPEG)} FWDV_REPLAY="$${SAMPLE:-$(BUILD)/sample.dv}" \

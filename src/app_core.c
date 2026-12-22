@@ -1,5 +1,6 @@
 /* FireWireRecorder engine; see app_core.h. */
 #include "app_core.h"
+#include "upscale.h"
 #include "decoder.h"
 #include "monitor_ring.h"
 #include "sink.h"
@@ -1230,6 +1231,20 @@ static decoder_t *start_encoder(int format, int pal, int hdv, int wide, const ch
     if (k < 100 || k > 100000) k = format == APP_FMT_H264_CUSTOM ? 5000 : 0;
     snprintf(kbps, sizeof(kbps), "%dk", k);
     snprintf(peak, sizeof(peak), "%dk", k * 2);
+    char spec[32], vf[320];
+    upscale_t up;
+    app_setting_str("upscale", spec, sizeof(spec), "");
+    int upscaled = upscale_parse(spec, hdv || wide ? 16 : 4, hdv || wide ? 9 : 3, &up) == 1;
+    if (upscaled) {
+        char scale[256];
+        up.hd_source = hdv; /* HDV is BT.709 already */
+        upscale_filter(&up, scale, sizeof(scale));
+        snprintf(vf, sizeof(vf), "yadif=mode=send_frame:parity=auto,%s", scale);
+    } else {
+        snprintf(vf, sizeof(vf), "%s",
+                 hdv ? "yadif=mode=send_frame:parity=auto,scale=trunc(ih*dar/2)*2:ih,setsar=1"
+                     : "yadif=mode=send_frame:parity=auto");
+    }
     const char *args[] = {"-hide_banner",
                           "-loglevel",
                           "error",
@@ -1245,12 +1260,11 @@ static decoder_t *start_encoder(int format, int pal, int hdv, int wide, const ch
                           "-map",
                           "0:a:0?",
                           "-vf",
-                          hdv ? "yadif=mode=send_frame:parity=auto,scale=trunc(ih*dar/2)*2:ih,setsar=1"
-                              : "yadif=mode=send_frame:parity=auto",
+                          vf,
                           "-c:v",
                           "libx264",
                           "-preset",
-                          "medium",
+                          upscaled ? upscale_x264_preset(&up) : "medium",
                           "-pix_fmt",
                           "yuv420p",
                           k ? "-b:v" : "-crf",
