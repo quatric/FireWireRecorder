@@ -73,6 +73,7 @@ static void mono_ts(struct timespec *ts)
 #define NO_PICTURE_MS 1500 /* this long without a frame: the tape has stopped */
 #define AUTO_STOP_MS  3000 /* and this long during a recording with "stop at end of tape" */
 #define FORMAT_SETTLE_MS 2000 /* a DV/HDV switch: the new format must hold this long before recording starts again */
+#define RESUME_GIVE_UP_MS 30000 /* no steady picture this long after the switch: don't start recording later */
 
 const char *const app_format_names[APP_FORMATS] = {"Raw DV", "MPEG-2", "x264", "x264 (custom bitrate)"};
 const char *const app_format_ext[APP_FORMATS] = {"dv", "mpg", "mp4", "mp4"};
@@ -117,7 +118,7 @@ struct app {
     int rec_req_format;
     volatile int resume_pending; /* a DV/HDV switch stopped the recording: start it again once settled */
     int settle_hdv;              /* monitor thread only: the format since settle_since */
-    int64_t settle_since;
+    int64_t settle_since, resume_until;
 
     pthread_mutex_t frame_lock;
     uint32_t *rgb;            /* the frame on screen */
@@ -427,10 +428,10 @@ static void on_frame(const uint8_t *frame, size_t len, void *user)
     a->last_frame_ms = now_ms();
     a->rec_date = rd;
     a->rec_date_ok = rd_ok;
-    if (a->rec) {
+    if (a->rec && !a->rec_hdv) { /* never the other format into a recording: follow_format stops it */
         sink_push(a->rec, frame, len);
         a->rec_frames++;
-    } else if (a->enc) {
+    } else if (a->enc && !a->rec_hdv) {
         dec_feed(a->enc, frame, len);
         a->rec_frames++;
     }
@@ -476,9 +477,9 @@ static void on_ts(const uint8_t *ts, size_t len, void *user)
     hdv_scan(a, ts, len);
     pthread_mutex_lock(&a->data_lock);
     a->last_frame_ms = now_ms();
-    if (a->rec) {
+    if (a->rec && a->rec_hdv) {
         sink_push(a->rec, ts, len);
-    } else if (a->enc) {
+    } else if (a->enc && a->rec_hdv) {
         dec_feed(a->enc, ts, len);
     }
     if (a->vdec) dec_feed(a->vdec, ts, len);
@@ -504,6 +505,7 @@ static void sync_preview(app_t *a)
 static void close_device(app_t *a)
 {
     stop_decoders(a);
+    __atomic_store_n(&a->resume_pending, 0, __ATOMIC_RELAXED); /* not across a disconnect */
     pthread_mutex_lock(&a->dev_lock);
     fwdv_t *d = a->dev;
     a->dev = NULL;
@@ -1417,8 +1419,10 @@ static void follow_format(app_t *a, int streaming, int hdv, int64_t now)
         record_stop_now(a, NULL, NULL);
         __atomic_store_n(&a->resume_pending, 1, __ATOMIC_RELAXED);
         a->settle_since = 0;
+        a->resume_until = now + RESUME_GIVE_UP_MS;
         return;
     }
+    if (now > a->resume_until) __atomic_store_n(&a->resume_pending, 0, __ATOMIC_RELAXED);
     if (rec_on || !__atomic_load_n(&a->resume_pending, __ATOMIC_RELAXED)) return;
     if (!streaming || !a->settle_since || hdv != a->settle_hdv) { /* the new format starts (again) now */
         a->settle_hdv = hdv;
