@@ -68,11 +68,11 @@ static void mono_ts(struct timespec *ts)
 #define PIX_FMT "bgr0"
 #define PCM_FMT "s16le"
 #endif
-#define REC_QUEUE     (256u << 20) /* DV is 3.6 MB/s: over a minute for a slow disk or encoder */
-#define RETRY_MS      2000
-#define NO_PICTURE_MS 1500 /* this long without a frame: the tape has stopped */
-#define AUTO_STOP_MS  3000 /* and this long during a recording with "stop at end of tape" */
-#define FORMAT_SETTLE_MS 2000 /* a DV/HDV switch: the new format must hold this long before recording starts again */
+#define REC_QUEUE         (256u << 20) /* DV is 3.6 MB/s: over a minute for a slow disk or encoder */
+#define RETRY_MS          2000
+#define NO_PICTURE_MS     1500  /* this long without a frame: the tape has stopped */
+#define AUTO_STOP_MS      3000  /* and this long during a recording with "stop at end of tape" */
+#define FORMAT_SETTLE_MS  2000  /* a DV/HDV switch: the new format must hold this long before recording starts again */
 #define RESUME_GIVE_UP_MS 30000 /* no steady picture this long after the switch: don't start recording later */
 
 const char *const app_format_names[APP_FORMATS] = {"Raw DV", "MPEG-2", "x264", "x264 (custom bitrate)"};
