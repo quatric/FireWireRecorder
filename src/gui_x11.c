@@ -588,7 +588,6 @@ enum {
     B_PREVIEW,
     B_STOPAFTER,
     B_MONITOR,
-    B_VOLUME,
     B_FOLDER,
     B_OPEN,
     B_REW,
@@ -691,9 +690,6 @@ static void press(int b)
         app_set_monitor(G.app, G.monitor);
         app_set_setting_int("monitor", G.monitor);
         break;
-    case B_VOLUME: /* 100 -> 75 -> 50 -> 25 -> 0 -> 100 */
-        app_set_volume(G.app, app_volume(G.app) > 0 ? (app_volume(G.app) - 1) / 25 * 25 : 100);
-        break;
     case B_FOLDER:
         if (!rec) choose_folder();
         break;
@@ -779,9 +775,6 @@ static void draw_bar(void)
     x += 130;
     button(d, B_MONITOR, x, 6, 76, G.monitor ? "Monitor" : "Muted", G.monitor, 1);
     x += 82;
-    snprintf(buf, sizeof(buf), "Vol %d%%", app_volume(G.app));
-    button(d, B_VOLUME, x, 6, 68, buf, 0, 1);
-    x += 74;
     button(d, B_FOLDER, x, 6, 70, "Folder...", 0, !rec);
     x += 76;
     button(d, B_OPEN, x, 6, 56, "Open", 0, 1);

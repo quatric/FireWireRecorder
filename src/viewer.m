@@ -473,7 +473,6 @@ static const fwdv_cmd_t tape_cmds[TAPE_BUTTONS] = { FWDV_REWIND, FWDV_PLAY, FWDV
     NSTextField *_timecodeLabel, *_dateLabel, *_tapeLabel;
     NSPopUpButton *_formatPopup;
     NSComboBox *_stopAfterPopup;
-    NSSlider *_volumeSlider;
     NSButton *_autoStopCheck, *_previewCheck, *_monitorCheck, *_recordButton, *_folderButton;
     Box *_bar;
     NSTextField *_timeLabel, *_statusLabel;
@@ -511,7 +510,6 @@ static const fwdv_cmd_t tape_cmds[TAPE_BUTTONS] = { FWDV_REWIND, FWDV_PLAY, FWDV
         return;
     }
     app_set_monitor(g_app, [ud boolForKey:@"monitor"]);
-    _volumeSlider.intValue = app_volume(g_app);
     app_set_preview(g_app, [ud boolForKey:@"preview"]);
     [self applyStopAfter];
     app_set_auto_stop(g_app, [ud boolForKey:@"autoStop"]);
@@ -620,8 +618,8 @@ static const fwdv_cmd_t tape_cmds[TAPE_BUTTONS] = { FWDV_REWIND, FWDV_PLAY, FWDV
     /* row 2: recording settings */
     _formatPopup = make_popup(app_format_names, APP_FORMATS, self, @selector(formatChanged:));
     [_formatPopup selectItemAtIndex:[ud integerForKey:@"format"]];
-    _formatPopup.toolTip = @"Raw DV keeps the tape exactly (about 13 GB an hour). MPEG-2 makes DVD-ready .mpg "
-                           @"files; x264 makes small .mp4 files for computers and phones.";
+    _formatPopup.toolTip = @"Raw DV keeps the tape exactly (about 13 GB an hour). MPEG-2 makes .mpg "
+                           @"files (DVD-ready from DV, full size from HDV); x264 makes small .mp4 files for computers and phones.";
 
     _autoStopCheck = make_button(@"Stop at end of tape", self, @selector(autoStopChanged:), YES);
     _autoStopCheck.state = [ud boolForKey:@"autoStop"] ? NSControlStateValueOn : NSControlStateValueOff;
@@ -668,8 +666,6 @@ static const fwdv_cmd_t tape_cmds[TAPE_BUTTONS] = { FWDV_REWIND, FWDV_PLAY, FWDV
     meters.orientation = NSUserInterfaceLayoutOrientationVertical;
     meters.spacing = 2;
 
-    _volumeSlider = [NSSlider sliderWithValue:100 minValue:0 maxValue:100 target:self action:@selector(volumeChanged:)];
-    [_volumeSlider.widthAnchor constraintEqualToConstant:80].active = YES;
     _monitorCheck = make_button(@"Play audio", self, @selector(monitorChanged:), YES);
     _monitorCheck.state = [ud boolForKey:@"monitor"] ? NSControlStateValueOn : NSControlStateValueOff;
 
@@ -696,7 +692,7 @@ static const fwdv_cmd_t tape_cmds[TAPE_BUTTONS] = { FWDV_REWIND, FWDV_PLAY, FWDV
     }
     _stopAfterPopup.toolTip = @"Stop the recording by itself after this long. Pick a time, or type your own: 45, 2h, 1:30...";
 
-    Box *row3 = stack(@[ _recordButton, _timeLabel, meters, _monitorCheck, _volumeSlider, [self label:@"Stop after"], _stopAfterPopup,
+    Box *row3 = stack(@[ _recordButton, _timeLabel, meters, _monitorCheck, [self label:@"Stop after"], _stopAfterPopup,
                          _statusLabel ]);
     row3.flexible = _statusLabel;
     row3.spacing = 16;
@@ -917,11 +913,6 @@ static const fwdv_cmd_t tape_cmds[TAPE_BUTTONS] = { FWDV_REWIND, FWDV_PLAY, FWDV
 {
     _previewCheck.state = _previewCheck.state == NSControlStateValueOn ? NSControlStateValueOff : NSControlStateValueOn;
     [self previewChanged:sender];
-}
-
-- (void)volumeChanged:(id)sender
-{
-    app_set_volume(g_app, _volumeSlider.intValue);
 }
 
 - (void)monitorChanged:(id)sender

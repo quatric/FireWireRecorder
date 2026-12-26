@@ -47,7 +47,7 @@ FEATURES="--disable-everything --disable-autodetect --disable-doc --disable-debu
   --enable-parser=mpegvideo,mpegaudio,h264,hevc,mpeg4video,aac,ac3,flac,vorbis
   --enable-decoder=dvvideo,pcm_s16le,mpeg2video,mp2,mp2float,mpeg1video,mpeg4,h264,hevc,aac,mp3,mp3float,ac3,flac,vorbis,pcm_s16be,pcm_u8,pcm_s24le,pcm_f32le
   --enable-encoder=rawvideo,pcm_s16le,pcm_s16be,mpeg2video,mp2,aac,dvvideo
-  --enable-muxer=rawvideo,pcm_s16le,pcm_s16be,mpeg2dvd,mp4,dv
+  --enable-muxer=rawvideo,pcm_s16le,pcm_s16be,mpeg2dvd,mpeg2vob,mp4,dv
   --enable-filter=yadif,scale,format,null,anull,aformat,aresample,pad,setsar,fps"
 
 # x264 for each target: X264_HOST is its --host, X264_ENV its compiler settings

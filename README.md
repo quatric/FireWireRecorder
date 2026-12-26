@@ -7,7 +7,7 @@ records what comes over the cable:
 
 - **Raw DV** (`.dv`): the frames exactly as they are on the tape, bit for bit (**HDV** tapes: the MPEG-2
   transport stream exactly as the camcorder sends it, `.m2t`)
-- **MPEG-2** (`.mpg`): DVD-compatible, interlaced, 8 Mbit/s with MP2 audio
+- **MPEG-2** (`.mpg`): DVD-compatible, interlaced, 8 Mbit/s with MP2 audio (HDV tapes keep their full size, at 25 Mbit/s, which is not DVD-compatible)
 - **x264** (`.mp4`): deinterlaced H.264 with AAC audio, small and plays anywhere
 
 The tape's timecode and state (playing, paused, rewinding, no tape) are shown next to the
@@ -19,7 +19,7 @@ to save CPU on slow machines while recording.
 
 **HDV** camcorders work too (macOS and Linux): set the camcorder's i.LINK output to HDV (not "DV Conv.")
 and the preview, the sound and all three recording formats follow; MPEG-2 and x264 are made from the HDV
-picture (DVD size and full 1080 resolution respectively). On Windows, HDV is not supported yet. HDV is
+picture (both at the tape's full resolution). On Windows, HDV is not supported yet. HDV is
 untested on a device.
 
 Status: tested on macOS 10.9.5 (Intel) with a Sony DCR-HC21 (NTSC): live preview, tape control,
