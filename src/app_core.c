@@ -72,6 +72,7 @@ static void mono_ts(struct timespec *ts)
 #define RETRY_MS      2000
 #define NO_PICTURE_MS 1500 /* this long without a frame: the tape has stopped */
 #define AUTO_STOP_MS  3000 /* and this long during a recording with "stop at end of tape" */
+#define FORMAT_SETTLE_MS 2000 /* a DV/HDV switch: the new format must hold this long before recording starts again */
 
 const char *const app_format_names[APP_FORMATS] = {"Raw DV", "MPEG-2", "x264", "x264 (custom bitrate)"};
 const char *const app_format_ext[APP_FORMATS] = {"dv", "mpg", "mp4", "mp4"};
@@ -112,6 +113,11 @@ struct app {
     int rec_pal;
     char rec_path[1024];
     volatile int auto_stop, auto_stop_due;
+    char rec_folder[1024]; /* what the recording was asked for, to start it again after a DV/HDV switch */
+    int rec_req_format;
+    volatile int resume_pending; /* a DV/HDV switch stopped the recording: start it again once settled */
+    int settle_hdv;              /* monitor thread only: the format since settle_since */
+    int64_t settle_since;
 
     pthread_mutex_t frame_lock;
     uint32_t *rgb;            /* the frame on screen */
@@ -144,6 +150,7 @@ static int64_t now_ms(void)
     return now_us() / 1000;
 }
 
+static void follow_format(app_t *a, int streaming, int hdv, int64_t now);
 static void set_state(app_t *a, app_state_t st, const char *fmt, ...) __attribute__((format(printf, 3, 4)));
 static void set_state(app_t *a, app_state_t st, const char *fmt, ...)
 {
@@ -661,6 +668,7 @@ static void *worker(void *arg)
             int pal = __atomic_load_n(&a->pal, __ATOMIC_RELAXED);
             int hdv = __atomic_load_n(&a->hdv, __ATOMIC_RELAXED);
             int key = pal | hdv << 1, streaming = last && now - last < NO_PICTURE_MS;
+            follow_format(a, streaming, hdv, now);
 
             /* the format changed (a PAL tape in a deck that played NTSC, or HDV instead of DV): restart the decoders */
             if (streaming && key != a->dec_pal) {
@@ -1312,6 +1320,9 @@ int app_record_start(app_t *a, const char *folder, int format, char *path, int p
     a->rec_start_ms = now_ms();
     __atomic_store_n(&a->auto_stop_due, 0, __ATOMIC_RELAXED);
     snprintf(a->rec_path, sizeof(a->rec_path), "%s", path);
+    snprintf(a->rec_folder, sizeof(a->rec_folder), "%s", folder);
+    a->rec_req_format = format;
+    __atomic_store_n(&a->resume_pending, 0, __ATOMIC_RELAXED);
     pthread_mutex_unlock(&a->data_lock);
     return 0;
 }
@@ -1355,7 +1366,7 @@ static void *stop_thread(void *arg)
     return NULL;
 }
 
-void app_record_stop(app_t *a, app_done_cb done, void *user)
+static void record_stop_now(app_t *a, app_done_cb done, void *user)
 {
     char path[1024];
     pthread_mutex_lock(&a->data_lock);
@@ -1388,6 +1399,39 @@ void app_record_stop(app_t *a, app_done_cb done, void *user)
         stop_thread(j);
 }
 
+void app_record_stop(app_t *a, app_done_cb done, void *user)
+{
+    __atomic_store_n(&a->resume_pending, 0, __ATOMIC_RELAXED); /* the user stopped it: nothing to start again */
+    record_stop_now(a, done, user);
+}
+/* A recording keeps one format from start to end: a DV tape that turns into HDV (or back) would put two kinds of
+ * stream in one file. So the recording stops at the switch, and starts again with the same folder and format once
+ * the new format has held for FORMAT_SETTLE_MS. Runs on the monitor thread. */
+static void follow_format(app_t *a, int streaming, int hdv, int64_t now)
+{
+    pthread_mutex_lock(&a->data_lock);
+    int rec_on = a->rec || a->enc;
+    int rec_hdv = a->rec_hdv;
+    pthread_mutex_unlock(&a->data_lock);
+    if (rec_on && streaming && hdv != rec_hdv) {
+        record_stop_now(a, NULL, NULL);
+        __atomic_store_n(&a->resume_pending, 1, __ATOMIC_RELAXED);
+        a->settle_since = 0;
+        return;
+    }
+    if (rec_on || !__atomic_load_n(&a->resume_pending, __ATOMIC_RELAXED)) return;
+    if (!streaming || !a->settle_since || hdv != a->settle_hdv) { /* the new format starts (again) now */
+        a->settle_hdv = hdv;
+        a->settle_since = streaming ? now : 0;
+        return;
+    }
+    if (now - a->settle_since < FORMAT_SETTLE_MS) return;
+    a->settle_since = 0;
+    __atomic_store_n(&a->resume_pending, 0, __ATOMIC_RELAXED);
+    char path[1024], err[300];
+    if (app_record_start(a, a->rec_folder, a->rec_req_format, path, sizeof(path), err, sizeof(err)))
+        fprintf(stderr, APP_NAME ": cannot record again after the format changed: %s\n", err);
+}
 int app_is_recording(app_t *a)
 {
     pthread_mutex_lock(&a->data_lock);
