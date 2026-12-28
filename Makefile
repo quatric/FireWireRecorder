@@ -79,7 +79,10 @@ $(BUILD)/test_crashreport: tests/test_crashreport.c src/crashreport.h | $(BUILD)
 	$(CC) $(CFLAGS) $< -o $@
 test-crashreport: $(BUILD)/test_crashreport
 	$(BUILD)/test_crashreport
-test: $(BUILD)/test_engine $(BUILD)/test_updater $(BUILD)/sample.dv
+$(BUILD)/test_picshift: tests/test_picshift.c src/picshift.h | $(BUILD)
+	$(CC) $(CFLAGS) $< -o $@
+test: $(BUILD)/test_picshift $(BUILD)/test_engine $(BUILD)/test_updater $(BUILD)/sample.dv
+	$(BUILD)/test_picshift
 	$(BUILD)/test_updater
 	mkdir -p $(BUILD)/test-out
 	FWDV_FFMPEG=$${FWDV_FFMPEG:-$(CURDIR)/$(FFMPEG)} FWDV_REPLAY="$${SAMPLE:-$(BUILD)/sample.dv}" \

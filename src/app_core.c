@@ -2,6 +2,7 @@
 #include "app_core.h"
 #include "decoder.h"
 #include "monitor_ring.h"
+#include "picshift.h"
 #include "sink.h"
 #if !defined(__APPLE__) || defined(LEGACY_MAC) /* the old-Mac build plays through Core Audio here */
 #include "sysaudio.h"
@@ -93,7 +94,8 @@ struct app {
 
     pthread_mutex_t data_lock; /* the consumers of the stream */
     decoder_t *vdec, *adec;
-    volatile int stop_after; /* minutes, 0 = no limit */
+    volatile int stop_after;       /* minutes, 0 = no limit */
+    volatile int shift_x, shift_y; /* picture position, see picshift.h */
     volatile int preview;
     int dec_pal; /* the format the decoders were started for: pal + 2 * hdv */
     int64_t last_frame_ms;
@@ -209,6 +211,7 @@ static void on_video(const uint8_t *data, size_t len, void *user)
             a->q_count--;
         }
         memcpy(a->q[(a->q_head + a->q_count) % FRAME_QUEUE], data, len);
+        picshift_rgb32(a->q[(a->q_head + a->q_count) % FRAME_QUEUE], a->fw, a->fh, a->shift_x, a->shift_y);
         a->q_count++;
     }
     pthread_mutex_unlock(&a->frame_lock);
@@ -737,6 +740,8 @@ app_t *app_start(void)
     pthread_mutex_init(&a->frame_lock, NULL);
     a->monitor = 1;
     a->preview = 1;
+    a->shift_x = picshift_clamp(app_setting_int("shift_x", 0));
+    a->shift_y = picshift_clamp(app_setting_int("shift_y", 0));
     a->ring.frames = a->ring_frames;
     a->ring.size = RING_FRAMES;
     a->fw = 720;
@@ -876,6 +881,16 @@ int app_tape_datetime(app_t *a, char *out, int len)
 }
 
 /* ---- picture ---- */
+
+void app_move_picture(app_t *a, int dir)
+{
+    int x = a->shift_x, y = a->shift_y;
+    picshift_nudge(dir, &x, &y);
+    a->shift_x = x;
+    a->shift_y = y;
+    app_set_setting_int("shift_x", x);
+    app_set_setting_int("shift_y", y);
+}
 
 void app_set_preview(app_t *a, int on)
 {
@@ -1166,7 +1181,10 @@ static int write_file(void *ctx, const uint8_t *p, size_t n)
 static decoder_t *start_encoder(int format, int pal, int hdv, int wide, const char *path, char *err, int errlen)
 {
     const char *in = hdv ? "mpegts" : "dv";
+    char shift[128], vf[256];
+    picshift_filter(shift, sizeof(shift), app_setting_int("shift_x", 0), app_setting_int("shift_y", 0));
     if (format == APP_FMT_MPEG2) {
+        snprintf(vf, sizeof(vf), "%s%s", shift, *shift ? "scale=interl=1,format=yuv420p" : "null");
         /* HDV keeps the tape's picture size, at the tape's bit rate; that is beyond DVD, so it goes in a
          * plain program stream (VOB) instead of a DVD one */
         const char *args[] = {"-hide_banner",
@@ -1185,6 +1203,8 @@ static decoder_t *start_encoder(int format, int pal, int hdv, int wide, const ch
                               "0:v:0",
                               "-map",
                               "0:a:0?",
+                              "-vf",
+                              vf,
                               "-c:v",
                               "mpeg2video",
                               "-pix_fmt",
@@ -1225,6 +1245,9 @@ static decoder_t *start_encoder(int format, int pal, int hdv, int wide, const ch
     if (k < 100 || k > 100000) k = format == APP_FMT_H264_CUSTOM ? 5000 : 0;
     snprintf(kbps, sizeof(kbps), "%dk", k);
     snprintf(peak, sizeof(peak), "%dk", k * 2);
+    snprintf(vf, sizeof(vf), "%s%s", shift,
+             hdv ? "yadif=mode=send_frame:parity=auto,scale=trunc(ih*dar/2)*2:ih,setsar=1"
+                 : "yadif=mode=send_frame:parity=auto");
     const char *args[] = {"-hide_banner",
                           "-loglevel",
                           "error",
@@ -1240,8 +1263,7 @@ static decoder_t *start_encoder(int format, int pal, int hdv, int wide, const ch
                           "-map",
                           "0:a:0?",
                           "-vf",
-                          hdv ? "yadif=mode=send_frame:parity=auto,scale=trunc(ih*dar/2)*2:ih,setsar=1"
-                              : "yadif=mode=send_frame:parity=auto",
+                          vf,
                           "-c:v",
                           "libx264",
                           "-preset",

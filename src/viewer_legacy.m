@@ -19,6 +19,7 @@
 #include <string.h>
 
 #include "app_core.h"
+#import "picshift_mac.h"
 #include "updater.h"
 
 #ifndef GL_UNSIGNED_INT_8_8_8_8_REV
@@ -404,6 +405,11 @@ static void rec_done(void *user, int ok, const char *path);
     [_status setFrame:sf];
 }
 
+- (void)nudgePicture:(id)sender
+{
+    app_move_picture(g_app, (int)[sender tag]);
+}
+
 - (void)buildMenu
 {
     NSMenu *bar = [[[NSMenu alloc] initWithTitle:@""] autorelease];
@@ -447,6 +453,7 @@ static void rec_done(void *user, int ok, const char *path);
     [[view addItemWithTitle:@"Show Preview" action:@selector(togglePreview:) keyEquivalent:@"e"] setTarget:self];
     [[view addItemWithTitle:@"Right-Click Saves Snapshot" action:@selector(toggleRightClickSnapshot:) keyEquivalent:@""]
         setTarget:self];
+    picshift_add_menu(view, self);
     [viewItem setSubmenu:view];
     [bar addItem:viewItem];
 

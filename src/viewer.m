@@ -15,6 +15,7 @@
 #import <CoreVideo/CoreVideo.h>
 
 #include "app_core.h"
+#import "picshift_mac.h"
 #include "updater.h"
 
 /* ---- AudioComponent / AudioUnit calls, looked up at run time ----
@@ -730,6 +731,11 @@ static const fwdv_cmd_t tape_cmds[TAPE_BUTTONS] = { FWDV_REWIND, FWDV_PLAY, FWDV
     [NSApp activateIgnoringOtherApps:YES];
 }
 
+- (void)nudgePicture:(id)sender
+{
+    app_move_picture(g_app, (int)[sender tag]);
+}
+
 - (void)buildMenu
 {
     NSMenu *bar = [NSMenu new];
@@ -770,6 +776,7 @@ static const fwdv_cmd_t tape_cmds[TAPE_BUTTONS] = { FWDV_REWIND, FWDV_PLAY, FWDV
     [view addItemWithTitle:@"Right-Click Saves Snapshot" action:@selector(toggleRightClickSnapshot:) keyEquivalent:@""];
     [view addItemWithTitle:@"Enter Full Screen" action:@selector(toggleFullScreen:) keyEquivalent:@"f"]
         .keyEquivalentModifierMask = NSEventModifierFlagCommand | NSEventModifierFlagControl;
+    picshift_add_menu(view, self);
     viewItem.submenu = view;
     NSApp.mainMenu = bar;
 }

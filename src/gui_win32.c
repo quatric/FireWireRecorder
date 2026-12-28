@@ -25,6 +25,7 @@
 #include <string.h>
 
 #include "app_core.h"
+#include "picshift_win.h"
 #ifndef WIN9X
 #include "updater.h"
 #endif
@@ -52,6 +53,7 @@ enum {
     ID_LBL_R,
     ID_LBL_STOP,
     ID_STOPAFTER,
+    IDM_SHIFT = 900, /* + PICSHIFT_* */
     IDM_RECORD = 200,
     IDM_SNAPSHOT,
     IDM_CHOOSE_FOLDER,
@@ -414,6 +416,7 @@ static void build_menu(void)
     AppendMenu(view, MF_STRING, IDM_FULLSCREEN, TEXT("&Full Screen\tF11"));
     AppendMenu(view, MF_STRING | (app_setting_int("right_click_snapshot", 1) ? MF_CHECKED : 0), IDM_RCLICK_SNAP,
                TEXT("&Right-Click Saves Snapshot"));
+    picshift_add_menu(view, IDM_SHIFT);
     G.menu = CreateMenu();
     AppendMenu(G.menu, MF_POPUP, (UINT_PTR)file, TEXT("&File"));
     AppendMenu(G.menu, MF_POPUP, (UINT_PTR)tape, TEXT("&Tape"));
@@ -830,6 +833,13 @@ static LRESULT CALLBACK wnd_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
         return 0;
     case WM_COMMAND:
         switch (LOWORD(wp)) {
+        case IDM_SHIFT + PICSHIFT_CENTRE:
+        case IDM_SHIFT + PICSHIFT_UP:
+        case IDM_SHIFT + PICSHIFT_DOWN:
+        case IDM_SHIFT + PICSHIFT_LEFT:
+        case IDM_SHIFT + PICSHIFT_RIGHT:
+            app_move_picture(G.app, LOWORD(wp) - IDM_SHIFT);
+            return 0;
         case ID_FORMAT:
             if (HIWORD(wp) == CBN_SELCHANGE) {
                 if (sel(G.format) == APP_FMT_H264_CUSTOM) {
@@ -1049,7 +1059,8 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
                    {FCONTROL | FVIRTKEY, VK_LEFT, IDM_TAPE + TAPE_REW},
                    {FCONTROL | FVIRTKEY, VK_RIGHT, IDM_TAPE + TAPE_FF},
                    {FVIRTKEY, VK_F11, IDM_FULLSCREEN},
-                   {FVIRTKEY, VK_ESCAPE, IDM_ESCAPE}};
+                   {FVIRTKEY, VK_ESCAPE, IDM_ESCAPE},
+                   PICSHIFT_ACCELS(IDM_SHIFT)};
     HACCEL accel = CreateAcceleratorTable(acc, sizeof(acc) / sizeof(acc[0]));
 
     ShowWindow(G.wnd, show);

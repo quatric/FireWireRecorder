@@ -1,3 +1,4 @@
 # Paths (directories or files) that the C formatter must leave alone.
 # Third-party, generated and Objective-C code is kept byte-for-byte.
 vendor
+src/picshift_mac.h

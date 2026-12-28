@@ -27,6 +27,14 @@ timecode, and recording in all three formats; the PowerPC/i386 legacy build's ca
 the same Mac. **The Windows and Linux builds have not been tested on a device yet.** PAL (625/50)
 is handled but untested.
 
+## Picture position
+
+**Picture Position** (View menu) knocks the picture up, down, left or right when a tape sits off-centre:
+⌘⌥ and the arrow keys on macOS (⌘⌥0 centres), Ctrl+Shift+arrows on Windows and Ctrl+arrows on Linux
+(Ctrl+0 centres). The setting is remembered.
+The preview, snapshots and MPEG-2/H.264 recordings move (a recording keeps the position it started with);
+raw `.dv` and HDV `.m2t` files stay exactly as on the tape.
+
 ## Platforms
 
 | | |

@@ -73,6 +73,11 @@ void app_set_monitor(app_t *a, int on);
 int app_audio_render(app_t *a, int16_t *out, int frames);
 int app_audio_render_float(app_t *a, float *left, float *right, int frames);
 
+/* Picture position (picshift.h): a PICSHIFT_* direction moves it one step or centres it; the preview and
+ * snapshots follow at once, and it is remembered. MPEG-2 and H.264 recordings take the position they start with; DV and
+ * HDV stay as on tape. */
+void app_move_picture(app_t *a, int dir);
+
 /* ---- recording ---- */
 int app_record_start(app_t *a, const char *folder, int format, char *path, int pathlen, char *err, int errlen);
 /* Stops in the background; done(user, ok, path) runs on a worker thread. */
