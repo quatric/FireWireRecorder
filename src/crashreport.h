@@ -50,6 +50,7 @@
 #if defined(__APPLE__)
 #include <AvailabilityMacros.h>
 #include <mach-o/dyld.h>
+#include <sys/ucontext.h>
 #if defined(MAC_OS_X_VERSION_MIN_REQUIRED) && MAC_OS_X_VERSION_MIN_REQUIRED >= 1050
 #include <execinfo.h>
 #define CR_BACKTRACE 1
@@ -293,6 +294,18 @@ CR_FN void cr_unlink(const char *p)
 
 static char cr_altstack[65536];
 
+/* The address that faulted, from the saved registers: 0 where this build does not know how to read them. */
+CR_FN size_t cr_fault_pc(void *ctx)
+{
+    if (!ctx) return 0;
+#if defined(__APPLE__) && defined(__x86_64__)
+    return (size_t)((ucontext_t *)ctx)->uc_mcontext->__ss.__rip;
+#elif defined(__APPLE__) && defined(__arm64__)
+    return (size_t)arm_thread_state64_get_pc(((ucontext_t *)ctx)->uc_mcontext->__ss);
+#else
+    return 0;
+#endif
+}
 CR_FN void cr_on_signal(int sig, siginfo_t *si, void *ctx)
 {
     char b[2048];
@@ -305,7 +318,6 @@ CR_FN void cr_on_signal(int sig, siginfo_t *si, void *ctx)
                        : sig == SIGFPE  ? "SIGFPE"
                        : sig == SIGABRT ? "SIGABRT"
                                         : "signal";
-    (void)ctx;
 #ifdef CR_BACKTRACE
     {
         void *tmp[CR_MAX_FRAMES];
@@ -315,6 +327,8 @@ CR_FN void cr_on_signal(int sig, siginfo_t *si, void *ctx)
             fr[i] = (size_t)tmp[i];
     }
 #endif
+    /* A damaged stack can leave backtrace() with nothing: still say where it crashed. */
+    if (!nfr && (fr[0] = cr_fault_pc(ctx)) != 0) nfr = 1;
     n = cr_record(b, sizeof b, kind, (unsigned long long)sig, si ? (size_t)si->si_addr : 0, fr, nfr);
     fd = open(cr_st.path, O_WRONLY | O_CREAT | O_TRUNC, 0600);
     if (fd >= 0) {
